@@ -12,219 +12,109 @@ public class RegisterAllocatorTests
 
     static IrFunction Main(string body) => Function($"int main() {{ {body} }}");
 
-    static Quadruple Find(BasicBlock block, OperationType operationType) =>
-        block.Instructions.Single(q => q.OperationType == operationType);
+    static Quadruple Find(IrFunction function, OperationType operationType) =>
+        function.Blocks.SelectMany(b => b.Instructions).Single(q => q.OperationType == operationType);
+
+    static Variable Named(IrFunction function, string name) =>
+        function.Parameters.Concat(function.Locals).Single(v => v.Name == name);
 
     [Fact]
-    public void Temporary_IsAssignedRegister()
-    {
-        var function = Main("int a = 1; int b = 2; int c = 3; int x = (a + b) * c; return x;");
-        var result = new RegisterAllocator().Allocate(function);
-
-        var entry = function.Blocks[0];
-        var add = Find(entry, OperationType.Add);
-        var multiply = Find(entry, OperationType.Multiply);
-        var t1 = (Variable)add.Destination!;
-
-        var location = Assert.IsType<InRegister>(result.Of(add).Of(t1));
-        Assert.Equal(location, result.Of(multiply).Of(t1));
-        Assert.Empty(result.SpilledTemps);
-    }
-
-    [Fact]
-    public void Register_IsReusedAfterLastUse()
-    {
-        var function = Main("int a = 1; int b = 2; int c = 3; int x = (a + b) * c; return x;");
-        var result = new RegisterAllocator([], [Register.rbx]).Allocate(function);
-
-        var entry = function.Blocks[0];
-        var multiply = Find(entry, OperationType.Multiply);
-        var t1 = (Variable)multiply.Source1!;
-        var t2 = (Variable)multiply.Destination!;
-
-        Assert.Equal(new InRegister(Register.rbx), result.Of(multiply).Of(t1));
-        Assert.Equal(new InRegister(Register.rbx), result.Of(multiply).Of(t2));
-        Assert.Empty(result.SpilledTemps);
-    }
-
-    [Fact]
-    public void Destination_PrefersSource1Register_WhenSource1Dies()
-    {
-        var function = Main("return (1 + 2) + (1 - 2) * 3;");
-        var result = new RegisterAllocator([], [Register.rbx, Register.r12, Register.r13]).Allocate(function);
-
-        var entry = function.Blocks[0];
-        var subtract = Find(entry, OperationType.Subtract);
-        var multiply = Find(entry, OperationType.Multiply);
-        var t2 = (Variable)subtract.Destination!;
-        var t3 = (Variable)multiply.Destination!;
-
-        Assert.Equal(new InRegister(Register.r12), result.Of(subtract).Of(t2));
-        Assert.Equal(new InRegister(Register.r12), result.Of(multiply).Of(t3));
-    }
-
-    [Fact]
-    public void Farthest_IsSpilled_WhenNoRegisterIsFree()
-    {
-        var function = Main("return (1 + 2) * (1 - 2);");
-        var result = new RegisterAllocator([], [Register.rbx]).Allocate(function);
-
-        var entry = function.Blocks[0];
-        var add = Find(entry, OperationType.Add);
-        var subtract = Find(entry, OperationType.Subtract);
-        var multiply = Find(entry, OperationType.Multiply);
-        var t1 = (Variable)add.Destination!;
-        var t2 = (Variable)subtract.Destination!;
-
-        Assert.Equal(new InRegister(Register.rbx), result.Of(add).Of(t1));
-        Assert.IsType<OnStack>(result.Of(subtract).Of(t2));
-        Assert.Equal(new InRegister(Register.rbx), result.Of(multiply).Of(t1));
-        Assert.Contains(t2, result.SpilledTemps);
-    }
-
-    [Fact]
-    public void Victim_IsSpilledBeforeInstruction_WhenItsNextUseIsFarther()
-    {
-        var function = Main("return (1 + 2) * (3 * (1 - 2));");
-        var result = new RegisterAllocator([], [Register.rbx]).Allocate(function);
-
-        var entry = function.Blocks[0];
-        var add = Find(entry, OperationType.Add);
-        var subtract = Find(entry, OperationType.Subtract);
-        var t1 = (Variable)add.Destination!;
-        var t2 = (Variable)subtract.Destination!;
-
-        Assert.Equal([new Spill(t1, Register.rbx)], result.Of(subtract).SpillsBefore);
-        Assert.Equal(new InRegister(Register.rbx), result.Of(subtract).Of(t2));
-        Assert.Contains(t1, result.SpilledTemps);
-    }
-
-    [Fact]
-    public void ParamOperand_KeepsLocationAtParam()
-    {
-        var function = Function("int f(int x, int y) { return x + y; } int main() { int a = 1; return f(a + 1, a + 2); }");
-        var result = new RegisterAllocator().Allocate(function);
-
-        var entry = function.Blocks[0];
-        var parameters = entry.Instructions.Where(q => q.OperationType == OperationType.Param).ToList();
-
-        var locations = parameters.Select(q => result.Of(q).Of((Variable)q.Source1!)).ToList();
-        Assert.All(locations, l => Assert.IsType<InRegister>(l));
-        Assert.Equal(locations.Count, locations.Distinct().Count());
-    }
-
-    [Fact]
-    public void UsedRegisters_ContainsOnlyAssignedRegisters()
+    public void Temporary_IsAssignedCallerSavedRegister()
     {
         var function = Main("return 1 + 2;");
         var result = new RegisterAllocator().Allocate(function);
 
+        var t = (Variable)Find(function, OperationType.Add).Destination!;
+
+        Assert.Equal(new InRegister(Register.r10), result.Of(t));
         Assert.Equal([Register.r10], result.UsedRegisters);
+        Assert.Empty(result.SpilledTemps);
     }
 
     [Fact]
-    public void Temporary_UsesCallerSaved_WhenNotCrossingCall()
+    public void InterferingVariables_GetDistinctRegisters()
     {
-        var function = Function("int f(int x) { return x; } int main() { int a = 1; return f(a + 1); }");
+        var function = Main("int a = 1; int b = 2; return a * b + a;");
         var result = new RegisterAllocator().Allocate(function);
 
-        var entry = function.Blocks[0];
-        var add = Find(entry, OperationType.Add);
-        var t = (Variable)add.Destination!;
+        var a = Assert.IsType<InRegister>(result.Of(Named(function, "a")));
+        var b = Assert.IsType<InRegister>(result.Of(Named(function, "b")));
 
-        Assert.Equal(new InRegister(Register.r10), result.Of(add).Of(t));
+        Assert.NotEqual(a, b);
     }
 
     [Fact]
-    public void Temporary_UsesCalleeSaved_WhenCrossingCall()
-    {
-        var function = Function("int g(int x) { return x; } int f(int x, int y) { return x + y; } int main() { int a = 1; return f(a + 1, g(a)); }");
-        var result = new RegisterAllocator().Allocate(function);
-
-        var entry = function.Blocks[0];
-        var add = Find(entry, OperationType.Add);
-        var t = (Variable)add.Destination!;
-
-        Assert.Equal(new InRegister(Register.rbx), result.Of(add).Of(t));
-    }
-
-    [Fact]
-    public void Temporary_IsSpilled_WhenCrossingCallWithoutCalleeSaved()
-    {
-        var function = Function("int g(int x) { return x; } int f(int x, int y) { return x + y; } int main() { int a = 1; return f(a + 1, g(a)); }");
-        var result = new RegisterAllocator([Register.r10], []).Allocate(function);
-
-        var entry = function.Blocks[0];
-        var add = Find(entry, OperationType.Add);
-        var t = (Variable)add.Destination!;
-
-        Assert.IsType<OnStack>(result.Of(add).Of(t));
-    }
-
-    [Fact]
-    public void NamedVariable_IsReloaded_WhenUsedAgainInBlock()
-    {
-        var function = Function("int f(int a) { return a + a * 2; } int main() { return f(1); }", "f");
-        var result = new RegisterAllocator().Allocate(function);
-
-        var entry = function.Blocks[0];
-        var multiply = Find(entry, OperationType.Multiply);
-        var a = function.Parameters[0];
-
-        Assert.Equal([new Reload(a, Register.r10)], result.Of(multiply).ReloadsBefore);
-        Assert.Equal(new InRegister(Register.r10), result.Of(Find(entry, OperationType.Add)).Of(a));
-    }
-
-    [Fact]
-    public void NamedVariable_IsWrittenBack_WhenDirtyAndLiveOut()
+    public void NamedVariable_StaysInRegisterAcrossBlocks()
     {
         var function = Main("int i = 0; int s = 0; while (i < 9) { i = i + 1; s = s + i; } return s;");
         var result = new RegisterAllocator().Allocate(function);
 
-        var body = function.Blocks.Single(b => b.Name == "while.body");
-        var i = function.Locals.Single(v => v.Name == "i");
-        var location = Assert.IsType<InRegister>(result.Of(body.Instructions[1]).Of(i));
-
-        Assert.Equal([new Spill(i, location.Register)], result.OfTerminator(body).SpillsBefore);
+        Assert.IsType<InRegister>(result.Of(Named(function, "i")));
+        Assert.IsType<InRegister>(result.Of(Named(function, "s")));
     }
 
     [Fact]
-    public void NamedVariable_IsNotWrittenBack_WhenDeadOnExit()
+    public void Destination_SharesRegisterWithSource1_WhenSource1Dies()
     {
-        var function = Main("int a = 1; int b = a + 1; return a * b;");
+        var function = Main("return (1 + 2) * 3;");
         var result = new RegisterAllocator().Allocate(function);
 
-        var entry = function.Blocks[0];
-        var a = function.Locals.Single(v => v.Name == "a");
+        var multiply = Find(function, OperationType.Multiply);
 
-        Assert.IsType<InRegister>(result.Of(entry.Instructions[0]).Of(a));
-        Assert.All(entry.Instructions, q => Assert.Empty(result.Of(q).SpillsBefore));
-        Assert.Empty(result.OfTerminator(entry).SpillsBefore);
+        Assert.Equal(result.Of((Variable)multiply.Source1!), result.Of((Variable)multiply.Destination!));
     }
 
     [Fact]
-    public void NamedVariable_InCallerSaved_IsWrittenBackBeforeCall()
+    public void VariableLiveAcrossCall_UsesCalleeSaved()
     {
-        var function = Function("int g(int x) { return x; } int main() { int a = 1; int b = a + 1; int c = g(b); return a + c; }");
+        var function = Function("int g(int x) { return x; } int main() { int a = 1; int c = g(2); return a + c; }");
         var result = new RegisterAllocator().Allocate(function);
 
-        var entry = function.Blocks[0];
-        var a = function.Locals.Single(v => v.Name == "a");
-        var location = Assert.IsType<InRegister>(result.Of(entry.Instructions[0]).Of(a));
+        var a = Assert.IsType<InRegister>(result.Of(Named(function, "a")));
 
-        Assert.Equal([new Spill(a, location.Register)], result.Of(Find(entry, OperationType.Call)).SpillsBefore);
+        Assert.Contains(a.Register, RegisterGroup.CalleeSavedAllocatableRegisters());
+    }
+
+    [Fact]
+    public void Variable_IsPlacedOnStack_WhenNoRegisterIsFree()
+    {
+        var function = Main("return (1 + 2) * (1 - 2);");
+        var result = new RegisterAllocator([], [Register.rbx]).Allocate(function);
+
+        var t1 = (Variable)Find(function, OperationType.Add).Destination!;
+        var t2 = (Variable)Find(function, OperationType.Subtract).Destination!;
+        var locations = new[] { result.Of(t1), result.Of(t2) };
+
+        Assert.Single(locations.OfType<InRegister>());
+        Assert.Single(locations.OfType<OnStack>());
+        Assert.Single(result.SpilledTemps);
     }
 
     [Fact]
     public void ParamOperands_KeepDistinctLocationsUntilCall()
     {
-        var function = Function("int g(int x, int y) { return x - y; } int h(int a, int b) { int c = a + a; return g(a, b) + b + c; } int main() { return h(10, 3); }", "h");
+        var function = Function("int f(int x, int y) { return x + y; } int main() { int a = 1; return f(a + 1, a + 2); }");
         var result = new RegisterAllocator().Allocate(function);
 
-        var entry = function.Blocks[0];
-        var parameters = entry.Instructions.Where(q => q.OperationType == OperationType.Param).ToList();
-        var locations = parameters.Select(q => result.Of(q).Of((Variable)q.Source1!)).OfType<InRegister>().ToList();
+        var locations = function.Blocks
+            .SelectMany(b => b.Instructions)
+            .Where(q => q.OperationType == OperationType.Param)
+            .Select(q => result.Of((Variable)q.Source1!))
+            .ToList();
 
+        Assert.All(locations, l => Assert.IsType<InRegister>(l));
         Assert.Equal(locations.Count, locations.Distinct().Count());
+    }
+
+    [Fact]
+    public void Parameters_GetDistinctLocations_EvenIfDead()
+    {
+        var function = Function("int f(int x, int y) { return y; } int main() { return f(1, 2); }", "f");
+        var result = new RegisterAllocator().Allocate(function);
+
+        var x = result.Of(Named(function, "x"));
+        var y = result.Of(Named(function, "y"));
+
+        Assert.False(x is InRegister && x == y);
     }
 }

@@ -53,9 +53,6 @@ public sealed class CodeGenerator
 
         foreach (var quadruple in block.Instructions)
         {
-            context.Current = context.Allocation.Of(quadruple);
-            EmitSpills();
-
             switch (quadruple.OperationType)
             {
                 case OperationType.Assign:
@@ -108,12 +105,6 @@ public sealed class CodeGenerator
                 default:
                     throw new UnreachableException($"Unknown operation type: {quadruple.OperationType}");
             }
-        }
-
-        if (block.Terminator is not null)
-        {
-            context.Current = context.Allocation.OfTerminator(block);
-            EmitSpills();
         }
 
         switch (block.Terminator)
@@ -253,7 +244,7 @@ public sealed class CodeGenerator
     // 引数をキューに積み、直後の Call でまとめて配置する
     void GenerateParam(Quadruple quadruple)
     {
-        context.PendingArguments.Enqueue((quadruple.Source1!, context.Current));
+        context.PendingArguments.Enqueue(quadruple.Source1!);
     }
 
     // System V ABI に従い、先頭 6 個をレジスタ、残りを逆順に push して call する
@@ -262,7 +253,7 @@ public sealed class CodeGenerator
     {
         IrFunction irFunction = (quadruple.Source1 as FunctionRef)!.Function;
 
-        List<(Operand Operand, InstructionAllocation Allocation)> arguments = [];
+        List<Operand> arguments = [];
         while (context.PendingArguments.TryDequeue(out var argument)) arguments.Add(argument);
 
         var stackArguments = arguments.Skip(RegisterGroup.IntArgumentRegisters().Count).ToList();
@@ -272,14 +263,14 @@ public sealed class CodeGenerator
         // Register に置けない引数は Stack に push する
         foreach (var argument in Enumerable.Reverse(stackArguments))
         {
-            operands.Load(argument.Operand, Register.rax, argument.Allocation);
+            operands.Load(argument, Register.rax);
             code.AppendNewIndentedLine($"pushq {Register.rax.ToName()}");
         }
 
         // Register への配置
         for (var i = 0; i < Math.Min(arguments.Count, RegisterGroup.IntArgumentRegisters().Count); i++)
         {
-            operands.Load(arguments[i].Operand, RegisterGroup.IntArgumentRegisters()[i], arguments[i].Allocation);
+            operands.Load(arguments[i], RegisterGroup.IntArgumentRegisters()[i]);
         }
 
         code.AppendNewIndentedLine($"movl $0, {Register.eax.ToName()}");
@@ -319,21 +310,16 @@ public sealed class CodeGenerator
         }
     }
 
-    void EmitSpills()
-    {
-        foreach (var spill in context.Current.SpillsBefore) operands.StoreToStack(spill.From, spill.Variable);
-        foreach (var reload in context.Current.ReloadsBefore) operands.LoadFromStack(reload.Variable, reload.To);
-    }
-
     // 引数レジスタを自フレームの Parameter スロットへ書き込む
-    // 7 個目以降の引数は呼び出し元フレーム上 (16(%rbp) 以降) をそのまま参照する
+    // 7 個目以降の引数は呼び出し元フレーム上 (16(%rbp) 以降) に置かれ、レジスタに割り当てた場合のみ読み込む
     void EmitParameterSpill()
     {
         var registers = RegisterGroup.IntArgumentRegisters();
         var parameters = context.Function.Parameters;
-        for (var i = 0; i < Math.Min(parameters.Count, registers.Count); i++)
+        for (var i = 0; i < parameters.Count; i++)
         {
-            operands.Store(registers[i], parameters[i]);
+            if (i < registers.Count) operands.Store(registers[i], parameters[i]);
+            else if (operands.RegisterOf(parameters[i]) is { } register) operands.LoadFromStack(parameters[i], register);
         }
     }
 }
