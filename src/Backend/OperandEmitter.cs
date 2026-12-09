@@ -8,9 +8,9 @@ namespace Chibikko.Backend;
 sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
 {
     // 定数は即値、変数は rbp 相対で読み込む。レジスタは型の演算幅の下位ビットのみ有効とする
-    public void Load(Operand operand, Register register, InstructionAllocation? allocation = null)
+    public void Load(Operand operand, Register register)
     {
-        if (operand is Variable temp && RegisterOf(temp, allocation) is { } source)
+        if (operand is Variable temp && RegisterOf(temp) is { } source)
         {
             if (source != register) code.AppendNewIndentedLine($"movq {source.ToName()}, {register.ToName()}");
             return;
@@ -57,8 +57,8 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
         code.AppendNewIndentedLine($"mov{suffix} {sized.ToName()}, {context.OffsetOf(destination)}({Register.rbp.ToName()})");
     }
 
-    public Register? RegisterOf(Variable variable, InstructionAllocation? allocation = null) =>
-        (allocation ?? context.Current).Of(variable) is InRegister { Register: var register }
+    public Register? RegisterOf(Variable variable) =>
+        context.Allocation.Of(variable) is InRegister { Register: var register }
             ? register
             : null;
 
