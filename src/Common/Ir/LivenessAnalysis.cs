@@ -33,8 +33,8 @@ public static class LivenessAnalysis
 
             foreach (var quadruple in block.Instructions)
             {
-                use.UnionWith(quadruple.Uses.Where(v => !def.Contains(v)));
-                if (quadruple.Def is { } destination) def.Add(destination);
+                use.UnionWith(quadruple.UsedVariables.Where(v => !def.Contains(v)));
+                if (quadruple.DefinedVariable is { } destination) def.Add(destination);
             }
             // 基本ブロック末尾の Jump に条件がある場合は、その条件で用いる変数も use に含める
             use.UnionWith(block.Terminator?.Uses.Where(v => !def.Contains(v)) ?? []);
@@ -76,8 +76,8 @@ public static class LivenessAnalysis
             {
                 var quadruple = block.Instructions[i];
                 instructionLiveOut[quadruple] = new(live, ReferenceEqualityComparer.Instance);
-                if (quadruple.Def is { } def) live.Remove(def);
-                live.UnionWith(quadruple.Uses); // ここで使用されるためには、基本ブロックのこれより前方では生存している必要がある
+                if (quadruple.DefinedVariable is { } def) live.Remove(def);
+                live.UnionWith(quadruple.UsedVariables); // ここで使用されるためには、基本ブロックのこれより前方では生存している必要がある
             }
         }
 
