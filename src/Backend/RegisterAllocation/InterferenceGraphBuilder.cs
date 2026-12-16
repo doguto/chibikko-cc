@@ -15,7 +15,10 @@ public sealed class InterferenceGraphBuilder
         foreach (var left in entry)
         {
             graph.AddNode(left);
-            foreach (var right in entry) graph.AddEdge(left, right);
+            foreach (var right in entry)
+            {
+                graph.AddEdge(left, right);
+            }
         }
 
         foreach (var block in function.Blocks)
@@ -24,26 +27,46 @@ public sealed class InterferenceGraphBuilder
             List<Variable> arguments = [];
             foreach (var quadruple in block.Instructions)
             {
-                var live = liveness.Out(quadruple);
-                foreach (var use in quadruple.Uses) graph.CountAccess(use);
+                // Spill のコスト見積もりのために、使用回数を記録する
+                foreach (var use in quadruple.UsedVariables)
+                {
+                    graph.CountAccess(use);
+                }
 
+                var survivingVariables = liveness.Out(quadruple);
                 if (quadruple.OperationType == OperationType.Call)
                 {
-                    foreach (var variable in live.Where(v => v != quadruple.Def)) graph.MarkLiveAcrossCall(variable);
+                    // 関数の返り値を保存する変数以外で Call 命令の後も生存している変数は、 Call をまたいで生存する変数として記録する
+                    // これらには優先して callee-saved のレジスタを割り当てる
+                    foreach (var variable in survivingVariables.Where(v => v != quadruple.DefinedVariable))
+                    {
+                        graph.MarkLiveAcrossCall(variable);
+                    }
                     arguments.Clear();
                 }
 
-                if (quadruple.Def is { } def)
+                if (quadruple.DefinedVariable is { } def)
                 {
                     graph.CountAccess(def);
-                    foreach (var other in live.Concat(arguments)) graph.AddEdge(def, other);
-                    if (quadruple.OperationType != OperationType.Call && quadruple.Source1 is Variable source)
+                    foreach (var other in survivingVariables.Concat(arguments))
+                    {
+                        // 今定義した変数とその時点で生存している変数とで辺を結ぶ
+                        graph.AddEdge(def, other);
+                    }
+
+                    // Source1 を演算先へ転送してから演算する命令は、同じレジスタなら転送を省略できる
+                    if (quadruple.OperationType is OperationType.Assign
+                            or OperationType.Add
+                            or OperationType.Subtract
+                            or OperationType.Multiply
+                            or OperationType.Negate
+                        && quadruple.Source1 is Variable source)
                     {
                         graph.AddPartner(def, source);
                     }
                 }
 
-                if (quadruple.OperationType == OperationType.Param) arguments.AddRange(quadruple.Uses);
+                if (quadruple.OperationType == OperationType.Param) arguments.AddRange(quadruple.UsedVariables);
             }
 
             foreach (var use in block.Terminator?.Uses ?? []) graph.CountAccess(use);

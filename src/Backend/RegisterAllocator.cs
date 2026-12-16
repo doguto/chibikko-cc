@@ -57,7 +57,7 @@ public sealed class RegisterAllocator(
             foreach (var quadruple in block.Instructions)
             {
                 var live = liveness.Out(quadruple);
-                foreach (var use in quadruple.Uses)
+                foreach (var use in quadruple.UsedVariables)
                 {
                     Touch(use);
                     costs[use]++;
@@ -65,11 +65,11 @@ public sealed class RegisterAllocator(
 
                 if (quadruple.OperationType == OperationType.Call)
                 {
-                    crossesCall.UnionWith(live.Where(v => v != quadruple.Def));
+                    crossesCall.UnionWith(live.Where(v => v != quadruple.DefinedVariable));
                     arguments.Clear();
                 }
 
-                if (quadruple.Def is { } def)
+                if (quadruple.DefinedVariable is { } def)
                 {
                     Touch(def);
                     costs[def]++;
@@ -82,7 +82,7 @@ public sealed class RegisterAllocator(
                     }
                 }
 
-                if (quadruple.OperationType == OperationType.Param) arguments.AddRange(quadruple.Uses);
+                if (quadruple.OperationType == OperationType.Param) arguments.AddRange(quadruple.UsedVariables);
             }
 
             foreach (var use in block.Terminator?.Uses ?? [])
