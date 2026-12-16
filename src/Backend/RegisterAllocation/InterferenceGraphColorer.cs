@@ -9,19 +9,27 @@ public sealed class InterferenceGraphColorer
         int colorCount
     )
     {
-        // 次数が K 未満の変数は隣接変数がどう塗られても必ず色が残るため、後回しにできる
         Dictionary<Variable, int> degrees = new(ReferenceEqualityComparer.Instance);
         HashSet<Variable> simplifyWorklist = new(ReferenceEqualityComparer.Instance);
         HashSet<Variable> spillWorklist = new(ReferenceEqualityComparer.Instance);
+
         foreach (var variable in graph.Variables)
         {
             degrees[variable] = graph.Neighbors(variable).Count;
-            if (degrees[variable] < colorCount) simplifyWorklist.Add(variable);
-            else spillWorklist.Add(variable);
+            if (degrees[variable] < colorCount)
+            {
+                // 次数が K 未満の変数は隣接変数がどう塗られても必ず色が残るため、後回しにできる
+                simplifyWorklist.Add(variable);
+            }
+            else
+            {
+                spillWorklist.Add(variable);
+            }
         }
 
         HashSet<Variable> removed = new(ReferenceEqualityComparer.Instance);
         Stack<Variable> selectStack = new();
+
         // 外せる変数から順にグラフから外してスタックに積み、外せなければ Spill 候補を外す
         while (simplifyWorklist.Count > 0 || spillWorklist.Count > 0)
         {
@@ -40,10 +48,13 @@ public sealed class InterferenceGraphColorer
 
             removed.Add(node);
             selectStack.Push(node);
+
+            // 削除されたノードに隣接するノードは次数が変わるので、再度次数を確認して調整する
             foreach (var neighbor in graph.Neighbors(node).Where(n => !removed.Contains(n)))
             {
                 // 次数が K を下回った変数は外せるようになる
                 if (degrees[neighbor]-- != colorCount) continue;
+
                 spillWorklist.Remove(neighbor);
                 simplifyWorklist.Add(neighbor);
             }
