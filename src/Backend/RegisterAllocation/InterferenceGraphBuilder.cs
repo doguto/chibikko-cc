@@ -69,7 +69,10 @@ public sealed class InterferenceGraphBuilder
                 if (quadruple.OperationType == OperationType.Param) arguments.AddRange(quadruple.UsedVariables);
             }
 
-            foreach (var use in block.Terminator?.Uses ?? []) graph.CountAccess(use);
+            foreach (var use in block.Terminator?.Uses ?? [])
+            {
+                graph.CountAccess(use);
+            }
         }
 
         return graph;
