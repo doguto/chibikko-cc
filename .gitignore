@@ -2,5 +2,7 @@ bin/
 obj/
 examples/out/
 
+.sakana/
+
 docs/course/
 docs/reference/

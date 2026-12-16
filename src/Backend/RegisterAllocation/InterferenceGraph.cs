@@ -6,7 +6,7 @@ public sealed class InterferenceGraph
 {
     readonly Dictionary<Variable, HashSet<Variable>> neighbors = new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<Variable, List<Variable>> partners = new(ReferenceEqualityComparer.Instance);
-    readonly Dictionary<Variable, int> costs = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<Variable, int> accessCounts = new(ReferenceEqualityComparer.Instance);
     readonly HashSet<Variable> liveAcrossCall = new(ReferenceEqualityComparer.Instance);
 
     public IEnumerable<Variable> Variables => neighbors.Keys;
@@ -17,7 +17,7 @@ public sealed class InterferenceGraph
 
     public IReadOnlyList<Variable> Partners(Variable variable) => partners[variable];
 
-    public int Cost(Variable variable) => costs[variable];
+    public int AccessCount(Variable variable) => accessCounts[variable];
 
     public bool IsLiveAcrossCall(Variable variable) => liveAcrossCall.Contains(variable);
 
@@ -26,7 +26,7 @@ public sealed class InterferenceGraph
         if (neighbors.ContainsKey(variable)) return;
         neighbors[variable] = new(ReferenceEqualityComparer.Instance);
         partners[variable] = [];
-        costs[variable] = 0;
+        accessCounts[variable] = 0;
     }
 
     public void AddEdge(
@@ -55,7 +55,7 @@ public sealed class InterferenceGraph
     public void CountAccess(Variable variable)
     {
         AddNode(variable);
-        costs[variable]++;
+        accessCounts[variable]++;
     }
 
     public void MarkLiveAcrossCall(Variable variable)
