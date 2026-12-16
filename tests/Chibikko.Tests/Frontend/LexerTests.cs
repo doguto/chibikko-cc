@@ -31,6 +31,14 @@ public class LexerTests
             Kinds("== = <= < !="));
     }
 
+    [Fact]
+    public void Brackets_AreTokenized()
+    {
+        Assert.Equal(
+            [TokenKind.Identifier, TokenKind.LeftBracket, TokenKind.IntegerLiteral, TokenKind.RightBracket, TokenKind.EndOfFile],
+            Kinds("a[0]"));
+    }
+
     [Theory]
     [InlineData("42", TokenKind.IntegerLiteral)]
     [InlineData("42L", TokenKind.IntegerLiteral)]

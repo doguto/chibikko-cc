@@ -133,29 +133,38 @@ public sealed class Parser(Lexer lexer, SemanticAnalyzer semanticAnalyzer)
         return semanticAnalyzer.ActOnIfStatement(keyword, condition, then, elseBranch);
     }
 
-    // declaration ::= type identifier ("=" expression)?
+    // declaration ::= type identifier ("[" integer "]")* ("=" expression)?
     Statement Declaration()
     {
         var type = Type();
         var name = tokens.Expect(TokenKind.Identifier);
+        List<Token> lengths = [];
+        while (TryConsume(TokenKind.LeftBracket))
+        {
+            lengths.Add(tokens.Expect(TokenKind.IntegerLiteral));
+            tokens.Expect(TokenKind.RightBracket);
+        }
         var initializer = TryConsume(TokenKind.Assign) ? Expression() : null;
-        return semanticAnalyzer.ActOnDeclarationStatement(type, name, initializer);
+        return semanticAnalyzer.ActOnDeclarationStatement(
+            type,
+            name,
+            lengths,
+            initializer
+        );
     }
 
     // expression ::= assign
     Expression Expression() => Assignment();
 
-    // assign ::= identifier "=" assign | equality
+    // assign ::= equality ("=" assign)?
     Expression Assignment()
     {
-        // 2 つ先まで見て、代入か式かを決める
-        if (tokens.Peek().Kind is TokenKind.Identifier && tokens.Peek(1).Kind is TokenKind.Assign)
-        {
-            var target = semanticAnalyzer.ActOnDeclarationReference(tokens.Consume());
-            var operatorToken = tokens.Consume();
-            return semanticAnalyzer.ActOnAssignment(target, operatorToken, Assignment());
-        }
-        return Equality();
+        // 左辺を読んでから代入かを決める。左辺値かどうかは SemanticAnalyzer が検査する
+        var target = Equality();
+        if (tokens.Peek().Kind is not TokenKind.Assign) return target;
+
+        var operatorToken = tokens.Consume();
+        return semanticAnalyzer.ActOnAssignment(target, operatorToken, Assignment());
     }
 
     // equality ::= relational (("==" | "!=") relational)*
@@ -170,7 +179,7 @@ public sealed class Parser(Lexer lexer, SemanticAnalyzer semanticAnalyzer)
     // mul ::= unary (("*" | "/") unary)*
     Expression Multiplicative() => LeftAssociative(Unary, TokenKind.Star, TokenKind.Slash);
 
-    // unary ::= ("+" | "-") unary | primary
+    // unary ::= ("+" | "-") unary | postfix
     Expression Unary()
     {
         var kind = tokens.Peek().Kind;
@@ -179,7 +188,21 @@ public sealed class Parser(Lexer lexer, SemanticAnalyzer semanticAnalyzer)
             var operatorToken = tokens.Consume();
             return semanticAnalyzer.ActOnUnaryOperator(operatorToken, Unary());
         }
-        return Primary();
+        return Postfix();
+    }
+
+    // postfix ::= primary ("[" expression "]")*
+    Expression Postfix()
+    {
+        var expression = Primary();
+        while (tokens.Peek().Kind is TokenKind.LeftBracket)
+        {
+            var bracket = tokens.Consume();
+            var index = Expression();
+            tokens.Expect(TokenKind.RightBracket);
+            expression = semanticAnalyzer.ActOnArraySubscript(expression, bracket, index);
+        }
+        return expression;
     }
 
     // primary ::= literal

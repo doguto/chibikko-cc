@@ -265,7 +265,7 @@ public class IrGenerator
 
     Operand GenerateAssignment(FunctionContext context, AssignmentExpression assignment)
     {
-        var target = context.LocalVariablesTable[assignment.Target.Declaration!];
+        var target = context.LocalVariablesTable[((DeclarationReferenceExpression)assignment.Target).Declaration!];
         var value = GenerateExpression(context, assignment.Value);
         context.Emit(new Quadruple { OperationType = OperationType.Assign, Destination = target, Source1 = value });
         return target;

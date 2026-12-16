@@ -33,6 +33,8 @@ public enum TokenKind
     RightParen,
     LeftBrace,
     RightBrace,
+    LeftBracket,
+    RightBracket,
     Semicolon,
     Comma,
 

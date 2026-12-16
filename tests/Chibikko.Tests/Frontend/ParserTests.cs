@@ -61,6 +61,22 @@ public class ParserTests
     }
 
     [Fact]
+    public void Equality_IsNotAssignment()
+    {
+        var equality = Assert.IsType<BinaryExpression>(ParseExpression("a == b"));
+
+        Assert.Equal(TokenKind.EqualEqual, equality.Operator.Kind);
+    }
+
+    [Fact]
+    public void ParenthesizedVariable_IsAssignable()
+    {
+        var assignment = Assert.IsType<AssignmentExpression>(ParseExpression("(a) = 1"));
+
+        Assert.IsType<DeclarationReferenceExpression>(assignment.Target);
+    }
+
+    [Fact]
     public void Unary_CanBeNested()
     {
         var outer = Assert.IsType<UnaryExpression>(ParseExpression("- -x"));
@@ -120,6 +136,10 @@ public class ParserTests
     [InlineData("int main( { }")]
     [InlineData("main() { }")]
     [InlineData("int main() { 1 + ; }")]
+    [InlineData("int main() { int a[; }")]
+    [InlineData("int main() { int a[x]; }")]
+    [InlineData("int main() { int a[3; }")]
+    [InlineData("int main() { int a; a[0; }")]
     public void InvalidSyntax_Throws(string source)
     {
         Assert.Throws<CompileException>(() => Parse(source));

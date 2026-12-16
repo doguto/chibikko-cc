@@ -1,7 +1,8 @@
 # 文法定義
 
-LL(2)文法
 再帰下降Parser
+
+`assign` は `equality` まで読んでから次の Token が `=` かで判定する(左辺値の検査は SemanticAnalyzer が行う)。
 
 ```ebnf
  translationUnit ::= function*
@@ -20,15 +21,16 @@ LL(2)文法
  
  ifStmt     ::= "if" "(" expression ")" block ("else" (ifStmt | block))?
  
- declaration ::= type identifier ("=" expression)?
+ declaration ::= type identifier ("[" integer "]")* ("=" expression)?
  
  expression ::= assign
- assign     ::= identifier "=" assign | equality
+ assign     ::= equality ("=" assign)?
  equality   ::= relational (("==" | "!=") relational)*
  relational ::= add (("<=" | ">=" | "<" | ">") add)*
  add        ::= mul (("+" | "-") mul)*
  mul        ::= unary (("*" | "/") unary)*
- unary      ::= ("+" | "-") unary | primary
+ unary      ::= ("+" | "-") unary | postfix
+ postfix    ::= primary ("[" expression "]")*
  primary    ::= literal
               | identifier ("(" args? ")")?
               | "(" expression ")"
@@ -56,7 +58,7 @@ LL(2)文法
 | 整数リテラル | `[0-9]+ [lL]?` |
 | 浮動小数点リテラル | `[0-9]+ "." [0-9]+ [fF]?` |
 | 文字リテラル | `'a'` `'\n'` など |
-| 区切り記号 | `(` `)` `{` `}` `;` `,` |
+| 区切り記号 | `(` `)` `{` `}` `[` `]` `;` `,` |
 | 算術演算子 | `+` `-` `*` `/` |
 | 比較演算子 | `==` `!=` `<` `<=` `>` `>=` |
 | 代入演算子 | `=` |
