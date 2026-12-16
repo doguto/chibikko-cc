@@ -2,7 +2,7 @@
 
 再帰下降Parser
 
-`assign` は `equality` まで読んでから次の Token が `=` かで判定する(左辺値の検査は SemanticAnalyzer が行う)。
+`assign` は `equality` まで読んでから次の Token が `=` かで判定する(代入できるかの検査は SemanticAnalyzer が行う)。
 
 ```ebnf
  translationUnit ::= function*

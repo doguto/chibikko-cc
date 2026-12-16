@@ -59,7 +59,7 @@ public sealed record ForStatement(Token Keyword, Expression? Initializer, Expres
 public abstract record Expression
 {
     public required BuiltinType Type { get; init; }
-    public virtual bool IsLValue => false;
+    public virtual bool IsAddressable => false;
 }
 
 // primary ::= literal
@@ -71,7 +71,7 @@ public sealed record LiteralExpression(Token Token) : Expression;
 public sealed record DeclarationReferenceExpression(Token Name) : Expression
 {
     public IVariableDeclaration? Declaration { get; init; }
-    public override bool IsLValue => true;
+    public override bool IsAddressable => true;
 }
 
 // primary ::= identifier "(" arguments? ")"
@@ -84,7 +84,7 @@ public sealed record CallExpression(Token Callee, List<Expression> Arguments) : 
 // postfix ::= primary "[" expression "]"
 public sealed record ArraySubscriptExpression(Expression Base, Token Bracket, Expression Index) : Expression
 {
-    public override bool IsLValue => true;
+    public override bool IsAddressable => true;
 }
 
 // unary ::= ("+" | "-") unary

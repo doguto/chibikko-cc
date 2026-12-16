@@ -174,7 +174,7 @@ public sealed class SemanticAnalyzer
 
     public AssignmentExpression ActOnAssignment(Expression target, Token operatorToken, Expression value)
     {
-        if (!target.IsLValue)
+        if (!target.IsAddressable)
         {
             throw new CompileException("expression is not assignable", operatorToken.Offset);
         }

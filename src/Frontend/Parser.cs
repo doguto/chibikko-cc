@@ -159,7 +159,7 @@ public sealed class Parser(Lexer lexer, SemanticAnalyzer semanticAnalyzer)
     // assign ::= equality ("=" assign)?
     Expression Assignment()
     {
-        // 左辺を読んでから代入かを決める。左辺値かどうかは SemanticAnalyzer が検査する
+        // 左辺を読んでから代入かを決める。代入できるかは SemanticAnalyzer が検査する
         var target = Equality();
         if (tokens.Peek().Kind is not TokenKind.Assign) return target;
 
