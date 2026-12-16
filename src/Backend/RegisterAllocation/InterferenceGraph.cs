@@ -8,6 +8,7 @@ public sealed class InterferenceGraph
     readonly Dictionary<Variable, List<Variable>> partners = new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<Variable, int> accessCounts = new(ReferenceEqualityComparer.Instance);
     readonly HashSet<Variable> liveAcrossCall = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<Variable, int> colors = new(ReferenceEqualityComparer.Instance);
 
     public IEnumerable<Variable> Variables => neighbors.Keys;
 
@@ -20,6 +21,19 @@ public sealed class InterferenceGraph
     public int AccessCount(Variable variable) => accessCounts[variable];
 
     public bool IsLiveAcrossCall(Variable variable) => liveAcrossCall.Contains(variable);
+
+    public bool TryGetColor(
+        Variable variable,
+        out int color
+    ) => colors.TryGetValue(variable, out color);
+
+    public void Paint(
+        Variable variable,
+        int color
+    )
+    {
+        colors[variable] = color;
+    }
 
     public void AddNode(Variable variable)
     {
