@@ -9,23 +9,51 @@ public sealed class InterferenceGraphColorer
         int colorCount
     )
     {
-        HashSet<Variable> removed = new(ReferenceEqualityComparer.Instance);
-        Stack<Variable> order = new();
-
-        while (removed.Count < graph.Count)
+        // 次数が K 未満の変数は隣接変数がどう塗られても必ず色が残るため、後回しにできる
+        Dictionary<Variable, int> degrees = new(ReferenceEqualityComparer.Instance);
+        HashSet<Variable> simplifyWorklist = new(ReferenceEqualityComparer.Instance);
+        HashSet<Variable> spillWorklist = new(ReferenceEqualityComparer.Instance);
+        foreach (var variable in graph.Variables)
         {
-            var remainingVariables = graph.Variables.Where(v => !removed.Contains(v)).ToList();
-            var nextRemovableVariable = remainingVariables.FirstOrDefault(v => Degree(graph, removed, v) < colorCount)
-                ?? remainingVariables.MinBy(v => (double)graph.AccessCount(v) / Degree(graph, removed, v))!;
-
-            removed.Add(nextRemovableVariable);
-            order.Push(nextRemovableVariable);
+            degrees[variable] = graph.Neighbors(variable).Count;
+            if (degrees[variable] < colorCount) simplifyWorklist.Add(variable);
+            else spillWorklist.Add(variable);
         }
 
-        while (order.TryPop(out var variable))
+        HashSet<Variable> removed = new(ReferenceEqualityComparer.Instance);
+        Stack<Variable> selectStack = new();
+        // 外せる変数から順にグラフから外してスタックに積み、外せなければ Spill 候補を外す
+        while (simplifyWorklist.Count > 0 || spillWorklist.Count > 0)
+        {
+            Variable node;
+            if (simplifyWorklist.Count > 0)
+            {
+                node = simplifyWorklist.First();
+                simplifyWorklist.Remove(node);
+            }
+            else
+            {
+                // 使用回数が少なく多くの変数と干渉するものほど、Spill したときの損失が小さい
+                node = spillWorklist.MinBy(v => (double)graph.AccessCount(v) / degrees[v])!;
+                spillWorklist.Remove(node);
+            }
+
+            removed.Add(node);
+            selectStack.Push(node);
+            foreach (var neighbor in graph.Neighbors(node).Where(n => !removed.Contains(n)))
+            {
+                // 次数が K を下回った変数は外せるようになる
+                if (degrees[neighbor]-- != colorCount) continue;
+                spillWorklist.Remove(neighbor);
+                simplifyWorklist.Add(neighbor);
+            }
+        }
+
+        // 外した順の逆に塗る。Spill 候補も塗れるなら塗り、塗れなければ色を付けない
+        while (selectStack.TryPop(out var node))
         {
             HashSet<int> taken = [];
-            foreach (var neighbor in graph.Neighbors(variable))
+            foreach (var neighbor in graph.Neighbors(node))
             {
                 if (graph.TryGetColor(neighbor, out var color)) taken.Add(color);
             }
@@ -33,8 +61,9 @@ public sealed class InterferenceGraphColorer
             var candidates = Enumerable.Range(0, colorCount).Where(c => !taken.Contains(c)).ToList();
             if (candidates.Count == 0) continue;
 
+            // Partner と同じ色なら転送を省略できるため優先する
             int? preferred = null;
-            foreach (var partner in graph.Partners(variable))
+            foreach (var partner in graph.Partners(node))
             {
                 if (graph.TryGetColor(partner, out var color) && candidates.Contains(color))
                 {
@@ -43,16 +72,7 @@ public sealed class InterferenceGraphColorer
                 }
             }
 
-            graph.Paint(variable, preferred ?? candidates[0]);
+            graph.Paint(node, preferred ?? candidates[0]);
         }
-    }
-
-    static int Degree(
-        InterferenceGraph graph,
-        HashSet<Variable> removed,
-        Variable variable
-    )
-    {
-        return graph.Neighbors(variable).Count(n => !removed.Contains(n));
     }
 }
