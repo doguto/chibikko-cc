@@ -1,4 +1,5 @@
 using Chibikko.Backend;
+using Chibikko.Backend.RegisterAllocation;
 using Chibikko.Backend.Type;
 using Chibikko.Common.Ir;
 using Chibikko.Frontend;
