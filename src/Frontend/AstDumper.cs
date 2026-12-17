@@ -65,6 +65,7 @@ public static class AstDumper
         BinaryExpression b => ($"BinaryOperator '{b.Type}' '{b.Operator.Text}'", [new Ast(b.Left), new Ast(b.Right)]),
         AssignmentExpression a => ($"AssignOperator '{a.Type}' '{a.Operator.Text}'", [new Ast(a.Target), new Ast(a.Value)]),
         ImplicitCastExpression c => ($"ImplicitCastExpr '{c.Type}'", [new Ast(c.Operand)]),
+        ArraySubscriptExpression s => ($"ArraySubscriptExpr '{s.Type}'", [new Ast(s.Base), new Ast(s.Index)]),
 
         _ => throw new NotSupportedException($"Unsupported AST node: {value.GetType().Name}"),
     };

@@ -171,6 +171,8 @@ public sealed class Lexer(string source)
             (')', _) => (TokenKind.RightParen, 1),
             ('{', _) => (TokenKind.LeftBrace, 1),
             ('}', _) => (TokenKind.RightBrace, 1),
+            ('[', _) => (TokenKind.LeftBracket, 1),
+            (']', _) => (TokenKind.RightBracket, 1),
             (';', _) => (TokenKind.Semicolon, 1),
             (',', _) => (TokenKind.Comma, 1),
             ('+', _) => (TokenKind.Plus, 1),

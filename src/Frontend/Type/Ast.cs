@@ -32,7 +32,7 @@ public abstract record Statement;
 // Clang の CompoundStmt に相当する
 public sealed record Block(List<Statement> Statements) : Statement;
 
-// declaration ::= type identifier ("=" expression)? ";"
+// declaration ::= type identifier ("[" integer "]")* ("=" expression)? ";"
 public sealed record DeclarationStatement(Token Type, Token Name, Expression? Initializer) : Statement, IVariableDeclaration
 {
     public required BuiltinType ResolvedType { get; init; }
@@ -59,6 +59,7 @@ public sealed record ForStatement(Token Keyword, Expression? Initializer, Expres
 public abstract record Expression
 {
     public required BuiltinType Type { get; init; }
+    public virtual bool IsAddressable => false;
 }
 
 // primary ::= literal
@@ -70,6 +71,7 @@ public sealed record LiteralExpression(Token Token) : Expression;
 public sealed record DeclarationReferenceExpression(Token Name) : Expression
 {
     public IVariableDeclaration? Declaration { get; init; }
+    public override bool IsAddressable => true;
 }
 
 // primary ::= identifier "(" arguments? ")"
@@ -77,6 +79,12 @@ public sealed record DeclarationReferenceExpression(Token Name) : Expression
 public sealed record CallExpression(Token Callee, List<Expression> Arguments) : Expression
 {
     public FunctionDeclaration? Function { get; init; }
+}
+
+// postfix ::= primary "[" expression "]"
+public sealed record ArraySubscriptExpression(Expression Base, Token Bracket, Expression Index) : Expression
+{
+    public override bool IsAddressable => true;
 }
 
 // unary ::= ("+" | "-") unary
@@ -88,8 +96,8 @@ public sealed record UnaryExpression(Token Operator, Expression Operand) : Expre
 // mul ::= unary (("*" | "/") unary)*
 public sealed record BinaryExpression(Token Operator, Expression Left, Expression Right) : Expression;
 
-// assign ::= identifier "=" assign
-public sealed record AssignmentExpression(DeclarationReferenceExpression Target, Token Operator, Expression Value) : Expression;
+// assign ::= equality "=" assign
+public sealed record AssignmentExpression(Expression Target, Token Operator, Expression Value) : Expression;
 
 // Sema が挿入する暗黙の型変換。変換先は Type
 public sealed record ImplicitCastExpression(Expression Operand) : Expression;

@@ -61,8 +61,18 @@ public sealed class SemanticAnalyzer
         return new Block(statements);
     }
 
-    public DeclarationStatement ActOnDeclarationStatement(Token type, Token name, Expression? initializer)
+    public DeclarationStatement ActOnDeclarationStatement(
+        Token type,
+        Token name,
+        List<Token> lengths,
+        Expression? initializer
+    )
     {
+        if (lengths.Count != 0)
+        {
+            throw new CompileException("array type is not supported", lengths[0].Offset);
+        }
+
         var resolved = VariableType(type);
         var declaration = new DeclarationStatement(type, name, initializer is null ? null : ConvertTo(initializer, resolved))
         {
@@ -159,8 +169,17 @@ public sealed class SemanticAnalyzer
         };
     }
 
-    public AssignmentExpression ActOnAssignment(DeclarationReferenceExpression target, Token operatorToken, Expression value) =>
-        new(target, operatorToken, ConvertTo(value, target.Type)) { Type = target.Type };
+    public ArraySubscriptExpression ActOnArraySubscript(Expression @base, Token bracket, Expression index) =>
+        throw new CompileException("subscripted value is not an array or pointer", bracket.Offset);
+
+    public AssignmentExpression ActOnAssignment(Expression target, Token operatorToken, Expression value)
+    {
+        if (!target.IsAddressable)
+        {
+            throw new CompileException("expression is not assignable", operatorToken.Offset);
+        }
+        return new(target, operatorToken, ConvertTo(value, target.Type)) { Type = target.Type };
+    }
 
     // ---- 型 ----
 
@@ -261,7 +280,8 @@ public sealed class SemanticAnalyzer
         CallExpression call => call.Callee.Offset,
         UnaryExpression unary => unary.Operator.Offset,
         BinaryExpression binary => Offset(binary.Left),
-        AssignmentExpression assignment => assignment.Target.Name.Offset,
+        AssignmentExpression assignment => Offset(assignment.Target),
+        ArraySubscriptExpression subscript => Offset(subscript.Base),
         ImplicitCastExpression cast => Offset(cast.Operand),
         _ => 0,
     };

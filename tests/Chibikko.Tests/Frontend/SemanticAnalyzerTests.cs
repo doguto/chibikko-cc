@@ -120,6 +120,11 @@ public class SemanticAnalyzerTests
     [InlineData("void f() { } int main() { return f(); }")]    // void を int に変換
     [InlineData("int f() { } int f() { }")]                    // 関数の再定義
     [InlineData("int main() { if (true) { int y; } y; }")]     // スコープ外
+    [InlineData("int main() { 1 = 2; }")]                       // 代入できない式
+    [InlineData("int main() { int a; a + 1 = 2; }")]            // 代入できない式
+    [InlineData("int f() { return 0; } int main() { f() = 1; }")] // 代入できない式
+    [InlineData("int main() { int a; a[0]; }")]                 // 配列でない値に添字
+    [InlineData("int main() { int a[3]; }")]                    // 配列型は未対応
     public void InvalidProgram_Throws(string source)
     {
         Assert.Throws<CompileException>(() => Analyze(source));
