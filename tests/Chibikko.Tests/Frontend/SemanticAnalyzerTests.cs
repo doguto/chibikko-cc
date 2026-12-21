@@ -121,7 +121,7 @@ public class SemanticAnalyzerTests
 
         // 内側の次元ほど要素型の側になる
         var matrix = Assert.IsType<DeclarationStatement>(statements[1]).ResolvedType;
-        Assert.Same(ArrayType.Of(ArrayType.Of(BuiltinType.Char, 3), 2), matrix);
+        Assert.Same(ArrayType.GetOrCreate(ArrayType.GetOrCreate(BuiltinType.Char, 3), 2), matrix);
     }
 
     [Fact]
@@ -132,8 +132,8 @@ public class SemanticAnalyzerTests
         Assert.Same(BuiltinType.Int, subscript.Type);
         var decay = Assert.IsType<ImplicitCastExpression>(subscript.Base);
         Assert.Equal(CastKind.ArrayToPointerDecay, decay.Kind);
-        Assert.Same(PointerType.To(BuiltinType.Int), decay.Type);
-        Assert.Same(ArrayType.Of(BuiltinType.Int, 3), decay.Operand.Type);
+        Assert.Same(PointerType.GetOrCreate(BuiltinType.Int), decay.Type);
+        Assert.Same(ArrayType.GetOrCreate(BuiltinType.Int, 3), decay.Operand.Type);
 
         // 添字は変換しない
         Assert.IsType<DeclarationReferenceExpression>(subscript.Index);
@@ -147,11 +147,11 @@ public class SemanticAnalyzerTests
 
         Assert.Same(BuiltinType.Int, outer.Type);
         var decay = Assert.IsType<ImplicitCastExpression>(outer.Base);
-        Assert.Same(PointerType.To(BuiltinType.Int), decay.Type);
+        Assert.Same(PointerType.GetOrCreate(BuiltinType.Int), decay.Type);
 
         var inner = Assert.IsType<ArraySubscriptExpression>(decay.Operand);
-        Assert.Same(ArrayType.Of(BuiltinType.Int, 3), inner.Type);
-        Assert.Same(PointerType.To(ArrayType.Of(BuiltinType.Int, 3)), inner.Base.Type);
+        Assert.Same(ArrayType.GetOrCreate(BuiltinType.Int, 3), inner.Type);
+        Assert.Same(PointerType.GetOrCreate(ArrayType.GetOrCreate(BuiltinType.Int, 3)), inner.Base.Type);
     }
 
     [Fact]

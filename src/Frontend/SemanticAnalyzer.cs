@@ -69,7 +69,7 @@ public sealed class SemanticAnalyzer
         Expression? initializer
     )
     {
-        var resolved = ArrayTypeOf(VariableType(type), lengths);
+        var resolved = ResolveArrayType(VariableType(type), lengths);
         if (resolved is ArrayType && initializer is not null)
         {
             throw new CompileException("array initializer is not supported", name.Offset);
@@ -172,7 +172,7 @@ public sealed class SemanticAnalyzer
     // a[i] の a は decay してポインタにし、i は整数型のまま持つ
     public ArraySubscriptExpression ActOnArraySubscript(Expression @base, Token bracket, Expression index)
     {
-        var pointer = Decay(@base);
+        var pointer = DecayArrayToPointer(@base);
         if (pointer.Type is not PointerType { Pointee: var element })
         {
             throw new CompileException("subscripted value is not an array or pointer", bracket.Offset);
@@ -211,10 +211,10 @@ public sealed class SemanticAnalyzer
         {
             throw new CompileException($"cannot convert '{expression.Type}' to '{type}'", Offset(expression));
         }
-        return new ImplicitCastExpression(CastKindOf(from, to), expression) { Type = type };
+        return new ImplicitCastExpression(DetermineCastKind(from, to), expression) { Type = type };
     }
 
-    static CastKind CastKindOf(BuiltinType from, BuiltinType to) => (from.IsInteger, to.IsInteger) switch
+    static CastKind DetermineCastKind(BuiltinType from, BuiltinType to) => (from.IsInteger, to.IsInteger) switch
     {
         (true, true) => to == BuiltinType.Bool ? CastKind.IntegralToBoolean : CastKind.IntegralCast,
         (true, false) => CastKind.IntegralToFloating,
@@ -223,9 +223,9 @@ public sealed class SemanticAnalyzer
     };
 
     // 配列型の式を先頭要素へのポインタに変換する
-    static Expression Decay(Expression expression) =>
+    static Expression DecayArrayToPointer(Expression expression) =>
         expression.Type is ArrayType array
-            ? new ImplicitCastExpression(CastKind.ArrayToPointerDecay, expression) { Type = PointerType.To(array.Element) }
+            ? new ImplicitCastExpression(CastKind.ArrayToPointerDecay, expression) { Type = PointerType.GetOrCreate(array.Element) }
             : expression;
 
     static BuiltinType RequireArithmetic(Expression expression)
@@ -238,7 +238,7 @@ public sealed class SemanticAnalyzer
     }
 
     // int a[2][3] は ArrayType(ArrayType(int, 3), 2) なので内側の次元から包む
-    static CType ArrayTypeOf(CType element, List<Token> lengths)
+    static CType ResolveArrayType(CType element, List<Token> lengths)
     {
         var type = element;
         foreach (var length in Enumerable.Reverse(lengths))
@@ -252,7 +252,7 @@ public sealed class SemanticAnalyzer
             {
                 throw new CompileException("array size must be positive", length.Offset);
             }
-            type = ArrayType.Of(type, (int)value);
+            type = ArrayType.GetOrCreate(type, (int)value);
         }
         return type;
     }

@@ -98,7 +98,7 @@ public sealed class PointerType : CType
         Pointee = pointee;
     }
 
-    public static PointerType To(CType pointee)
+    public static PointerType GetOrCreate(CType pointee)
     {
         lock (Cache)
         {
@@ -134,7 +134,7 @@ public sealed class ArrayType : CType
         Length = length;
     }
 
-    public static ArrayType Of(CType element, int length)
+    public static ArrayType GetOrCreate(CType element, int length)
     {
         lock (Cache)
         {

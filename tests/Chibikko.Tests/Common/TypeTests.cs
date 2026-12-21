@@ -7,21 +7,21 @@ public class TypeTests
     [Fact]
     public void PointerType_IsUniquePerPointee()
     {
-        Assert.Same(PointerType.To(BuiltinType.Int), PointerType.To(BuiltinType.Int));
-        Assert.NotSame(PointerType.To(BuiltinType.Int), PointerType.To(BuiltinType.Char));
+        Assert.Same(PointerType.GetOrCreate(BuiltinType.Int), PointerType.GetOrCreate(BuiltinType.Int));
+        Assert.NotSame(PointerType.GetOrCreate(BuiltinType.Int), PointerType.GetOrCreate(BuiltinType.Char));
     }
 
     [Fact]
     public void ArrayType_IsUniquePerElementAndLength()
     {
-        Assert.Same(ArrayType.Of(BuiltinType.Int, 3), ArrayType.Of(BuiltinType.Int, 3));
-        Assert.NotSame(ArrayType.Of(BuiltinType.Int, 3), ArrayType.Of(BuiltinType.Int, 4));
+        Assert.Same(ArrayType.GetOrCreate(BuiltinType.Int, 3), ArrayType.GetOrCreate(BuiltinType.Int, 3));
+        Assert.NotSame(ArrayType.GetOrCreate(BuiltinType.Int, 3), ArrayType.GetOrCreate(BuiltinType.Int, 4));
     }
 
     [Fact]
     public void ArrayType_SizeAndAlignmentFollowElement()
     {
-        var matrix = ArrayType.Of(ArrayType.Of(BuiltinType.Int, 3), 2);
+        var matrix = ArrayType.GetOrCreate(ArrayType.GetOrCreate(BuiltinType.Int, 3), 2);
 
         Assert.Equal(24, matrix.Size);
         Assert.Equal(4, matrix.Alignment);
@@ -30,7 +30,7 @@ public class TypeTests
     [Fact]
     public void PointerType_Is8Bytes()
     {
-        var pointer = PointerType.To(BuiltinType.Char);
+        var pointer = PointerType.GetOrCreate(BuiltinType.Char);
 
         Assert.Equal(8, pointer.Size);
         Assert.Equal(8, pointer.Alignment);
@@ -39,8 +39,8 @@ public class TypeTests
     [Fact]
     public void ToString_UsesCSpelling()
     {
-        Assert.Equal("int[2][3]", ArrayType.Of(ArrayType.Of(BuiltinType.Int, 3), 2).ToString());
-        Assert.Equal("int[3]*", PointerType.To(ArrayType.Of(BuiltinType.Int, 3)).ToString());
-        Assert.Equal("char*", PointerType.To(BuiltinType.Char).ToString());
+        Assert.Equal("int[2][3]", ArrayType.GetOrCreate(ArrayType.GetOrCreate(BuiltinType.Int, 3), 2).ToString());
+        Assert.Equal("int[3]*", PointerType.GetOrCreate(ArrayType.GetOrCreate(BuiltinType.Int, 3)).ToString());
+        Assert.Equal("char*", PointerType.GetOrCreate(BuiltinType.Char).ToString());
     }
 }
