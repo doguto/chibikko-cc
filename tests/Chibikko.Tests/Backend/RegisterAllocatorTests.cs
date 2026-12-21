@@ -27,7 +27,7 @@ public class RegisterAllocatorTests
 
         var t = (Variable)Find(function, OperationType.Add).Destination!;
 
-        Assert.Equal(new InRegister(Register.r10), result.Of(t));
+        Assert.Equal(new InRegister(Register.r10), result.GetLocation(t));
         Assert.Equal([Register.r10], result.UsedRegisters);
         Assert.Empty(result.SpilledTemps);
     }
@@ -38,8 +38,8 @@ public class RegisterAllocatorTests
         var function = Main("int a = 1; int b = 2; return a * b + a;");
         var result = new RegisterAllocator().Allocate(function);
 
-        var a = Assert.IsType<InRegister>(result.Of(Named(function, "a")));
-        var b = Assert.IsType<InRegister>(result.Of(Named(function, "b")));
+        var a = Assert.IsType<InRegister>(result.GetLocation(Named(function, "a")));
+        var b = Assert.IsType<InRegister>(result.GetLocation(Named(function, "b")));
 
         Assert.NotEqual(a, b);
     }
@@ -50,8 +50,8 @@ public class RegisterAllocatorTests
         var function = Main("int i = 0; int s = 0; while (i < 9) { i = i + 1; s = s + i; } return s;");
         var result = new RegisterAllocator().Allocate(function);
 
-        Assert.IsType<InRegister>(result.Of(Named(function, "i")));
-        Assert.IsType<InRegister>(result.Of(Named(function, "s")));
+        Assert.IsType<InRegister>(result.GetLocation(Named(function, "i")));
+        Assert.IsType<InRegister>(result.GetLocation(Named(function, "s")));
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class RegisterAllocatorTests
 
         var multiply = Find(function, OperationType.Multiply);
 
-        Assert.Equal(result.Of((Variable)multiply.Source1!), result.Of((Variable)multiply.Destination!));
+        Assert.Equal(result.GetLocation((Variable)multiply.Source1!), result.GetLocation((Variable)multiply.Destination!));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class RegisterAllocatorTests
         var function = Function("int g(int x) { return x; } int main() { int a = 1; int c = g(2); return a + c; }");
         var result = new RegisterAllocator().Allocate(function);
 
-        var a = Assert.IsType<InRegister>(result.Of(Named(function, "a")));
+        var a = Assert.IsType<InRegister>(result.GetLocation(Named(function, "a")));
 
         Assert.Contains(a.Register, RegisterGroup.CalleeSavedAllocatableRegisters());
     }
@@ -84,7 +84,7 @@ public class RegisterAllocatorTests
 
         var t1 = (Variable)Find(function, OperationType.Add).Destination!;
         var t2 = (Variable)Find(function, OperationType.Subtract).Destination!;
-        var locations = new[] { result.Of(t1), result.Of(t2) };
+        var locations = new[] { result.GetLocation(t1), result.GetLocation(t2) };
 
         Assert.Single(locations.OfType<InRegister>());
         Assert.Single(locations.OfType<OnStack>());
@@ -100,7 +100,7 @@ public class RegisterAllocatorTests
         var locations = function.Blocks
             .SelectMany(b => b.Instructions)
             .Where(q => q.OperationType == OperationType.Param)
-            .Select(q => result.Of((Variable)q.Source1!))
+            .Select(q => result.GetLocation((Variable)q.Source1!))
             .ToList();
 
         Assert.All(locations, l => Assert.IsType<InRegister>(l));
@@ -113,8 +113,8 @@ public class RegisterAllocatorTests
         var function = Function("int f(int x, int y) { return y; } int main() { return f(1, 2); }", "f");
         var result = new RegisterAllocator().Allocate(function);
 
-        var x = result.Of(Named(function, "x"));
-        var y = result.Of(Named(function, "y"));
+        var x = result.GetLocation(Named(function, "x"));
+        var y = result.GetLocation(Named(function, "y"));
 
         Assert.False(x is InRegister && x == y);
     }

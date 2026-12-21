@@ -32,27 +32,27 @@ public static class IrDumper
         var names = new Names();
         foreach (var variable in function.Parameters.Concat(function.Locals))
         {
-            names.Of(variable);
+            names.GetName(variable);
         }
 
-        var parameters = string.Join(", ", function.Parameters.Select(p => $"{names.Of(p)}: {p.Type}"));
+        var parameters = string.Join(", ", function.Parameters.Select(p => $"{names.GetName(p)}: {p.Type}"));
         builder.AppendLine($"function @{function.Name}({parameters}) -> {ReturnTypeName(function)}");
 
         builder.AppendLine("  var_table:");
         foreach (var variable in function.Parameters)
         {
-            builder.AppendLine($"    {names.Of(variable),-6} {variable.Type,-4} param");
+            builder.AppendLine($"    {names.GetName(variable),-6} {variable.Type,-4} param");
         }
         foreach (var variable in function.Locals)
         {
             var kind = variable.Name is null ? "temp" : "local";
-            builder.AppendLine($"    {names.Of(variable),-6} {variable.Type,-4} {kind}");
+            builder.AppendLine($"    {names.GetName(variable),-6} {variable.Type,-4} {kind}");
         }
 
         var liveness = LivenessAnalysis.Analyze(function);
         var variables = function.Parameters.Concat(function.Locals).ToList();
         string LiveText(IReadOnlySet<Variable> live) =>
-            string.Join(", ", variables.Where(live.Contains).Select(v => names.Of(v)));
+            string.Join(", ", variables.Where(live.Contains).Select(v => names.GetName(v)));
 
         builder.AppendLine("  body:");
         var rows = function.Blocks.SelectMany(b => b.Instructions).Select(q => QuadrupleFields(q, names)).ToList();
@@ -78,8 +78,8 @@ public static class IrDumper
     static string TerminatorText(Terminator? terminator, Names names) => terminator switch
     {
         Jump jump => $"jump {jump.Target.Name}",
-        Branch branch => $"branch {names.Of(branch.Condition)}, {branch.Then.Name}, {branch.Else.Name}",
-        Return { Value: { } value } => $"return {names.Of(value)}",
+        Branch branch => $"branch {names.GetName(branch.Condition)}, {branch.Then.Name}, {branch.Else.Name}",
+        Return { Value: { } value } => $"return {names.GetName(value)}",
         Return => "return",
         null => "<no terminator>",
         _ => throw new NotSupportedException($"Unsupported terminator: {terminator.GetType().Name}"),
@@ -89,9 +89,9 @@ public static class IrDumper
 
     static string[] QuadrupleFields(Quadruple quadruple, Names names)
     {
-        string Of(Operand? operand) => operand is null ? "_" : names.Of(operand);
+        string GetNameOrPlaceholder(Operand? operand) => operand is null ? "_" : names.GetName(operand);
 
-        return [quadruple.OperationType.ToString(), Of(quadruple.Destination), Of(quadruple.Source1), Of(quadruple.Source2)];
+        return [quadruple.OperationType.ToString(), GetNameOrPlaceholder(quadruple.Destination), GetNameOrPlaceholder(quadruple.Source1), GetNameOrPlaceholder(quadruple.Source2)];
     }
 
     sealed class Names
@@ -99,16 +99,16 @@ public static class IrDumper
         readonly Dictionary<Operand, string> names = new(ReferenceEqualityComparer.Instance);
         int variableCount;
 
-        public string Of(Operand operand) => operand switch
+        public string GetName(Operand operand) => operand switch
         {
-            Variable variable => names.TryGetValue(variable, out var name) ? name : names[variable] = NameOf(variable),
+            Variable variable => names.TryGetValue(variable, out var name) ? name : names[variable] = CreateVariableName(variable),
             IntegerConstant constant => $"{constant.Value}:{constant.Type}",
             FloatConstant constant => $"{constant.Value.ToString("R", CultureInfo.InvariantCulture)}:{constant.Type}",
             FunctionRef function => $"@{function.Function.Name}",
             _ => throw new NotSupportedException($"Unsupported operand: {operand.GetType().Name}"),
         };
 
-        string NameOf(Variable variable)
+        string CreateVariableName(Variable variable)
         {
             var id = variableCount++;
             return variable.Name is null ? $"%{id}" : $"%{id}.{variable.Name}";

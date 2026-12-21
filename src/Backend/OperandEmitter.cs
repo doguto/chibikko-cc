@@ -58,7 +58,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     }
 
     public Register? RegisterOf(Variable variable) =>
-        context.Allocation.Of(variable) is InRegister { Register: var register }
+        context.Allocation.GetLocation(variable) is InRegister { Register: var register }
             ? register
             : null;
 
