@@ -33,14 +33,14 @@ public sealed class CommonSubexpressionElimination : IOptimizationPass
         var destination = (Variable)quadruple.Destination!;
         if (quadruple.OperationType is OperationType.Assign)
         {
-            dag.Define(destination, dag.NodeOf(quadruple.Source1!));
+            dag.Define(destination, dag.GetOrCreateNode(quadruple.Source1!));
             return quadruple;
         }
 
         var node = dag.Interior(
             quadruple.OperationType,
-            quadruple.Source1 is { } source1 ? dag.NodeOf(source1) : null,
-            quadruple.Source2 is { } source2 ? dag.NodeOf(source2) : null
+            quadruple.Source1 is { } source1 ? dag.GetOrCreateNode(source1) : null,
+            quadruple.Source2 is { } source2 ? dag.GetOrCreateNode(source2) : null
         );
         var holder = dag.Holder(node);
         dag.Define(destination, node);

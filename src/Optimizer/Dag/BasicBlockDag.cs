@@ -11,7 +11,7 @@ public sealed class BasicBlockDag
     readonly Dictionary<DagNode, List<Variable>> labels = new(ReferenceEqualityComparer.Instance);
     int nextId;
 
-    public DagNode NodeOf(Operand operand)
+    public DagNode GetOrCreateNode(Operand operand)
     {
         switch (operand)
         {

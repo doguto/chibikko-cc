@@ -18,7 +18,7 @@ public sealed class CodeGenerator
 
         foreach (var function in ir.Functions)
         {
-            context = new(function, frames.Get(function), frames.AllocationOf(function), frames);
+            context = new(function, frames.Get(function), frames.GetAllocation(function), frames);
             operands = new(code, context);
             EmitFunction();
         }
@@ -129,12 +129,12 @@ public sealed class CodeGenerator
     void GenerateAssign(Quadruple quadruple)
     {
         var destination = (quadruple.Destination as Variable)!;
-        if (operands.RegisterOf(destination) is { } target)
+        if (operands.GetAssignedRegister(destination) is { } target)
         {
             operands.Load(quadruple.Source1!, target);
             return;
         }
-        if (quadruple.Source1 is Variable source && operands.RegisterOf(source) is { } sourceRegister)
+        if (quadruple.Source1 is Variable source && operands.GetAssignedRegister(source) is { } sourceRegister)
         {
             operands.Store(sourceRegister, destination);
             return;
@@ -155,7 +155,7 @@ public sealed class CodeGenerator
     void GenerateArithmetic(Quadruple quadruple, string instruction)
     {
         var destination = (quadruple.Destination as Variable)!;
-        var target = operands.RegisterOf(destination) is { } register && !operands.IsIn(quadruple.Source2!, register)
+        var target = operands.GetAssignedRegister(destination) is { } register && !operands.IsIn(quadruple.Source2!, register)
             ? register
             : Register.rax;
 
@@ -171,7 +171,7 @@ public sealed class CodeGenerator
         var destination = (quadruple.Destination as Variable)!;
         var width = destination.Type.GetOperationWidth();
         operands.Load(quadruple.Source1!, Register.rax);
-        var divisor = quadruple.Source2 is Variable variable && operands.RegisterOf(variable) is { } register
+        var divisor = quadruple.Source2 is Variable variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rcx;
         if (divisor == Register.rcx) operands.Load(quadruple.Source2!, Register.rcx);
@@ -183,7 +183,7 @@ public sealed class CodeGenerator
     void GenerateNegate(Quadruple quadruple)
     {
         var destination = (quadruple.Destination as Variable)!;
-        var target = operands.RegisterOf(destination) ?? Register.rax;
+        var target = operands.GetAssignedRegister(destination) ?? Register.rax;
 
         operands.Load(quadruple.Source1!, target);
         code.AppendNewIndentedLine($"neg{destination.Type.GetOperationSuffix()} {target.ToSized(destination.Type.GetOperationWidth()).ToName()}");
@@ -206,16 +206,16 @@ public sealed class CodeGenerator
     void GenerateComparison(Quadruple quadruple, string instruction)
     {
         var destination = (quadruple.Destination as Variable)!;
-        var left = quadruple.Source1 is Variable variable && operands.RegisterOf(variable) is { } register
+        var left = quadruple.Source1 is Variable variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rax;
         if (left == Register.rax) operands.Load(quadruple.Source1!, Register.rax);
 
-        var type = OperandEmitter.TypeOf(quadruple.Source1!);
+        var type = OperandEmitter.GetIrType(quadruple.Source1!);
         code.AppendNewIndentedLine($"cmp{type.GetOperationSuffix()} {operands.SourceOperand(quadruple.Source2!)}, {left.ToSized(type.GetOperationWidth()).ToName()}");
         code.AppendNewIndentedLine($"{instruction} {Register.al.ToName()}");
 
-        var target = operands.RegisterOf(destination) ?? Register.rax;
+        var target = operands.GetAssignedRegister(destination) ?? Register.rax;
         code.AppendNewIndentedLine($"movzbl {Register.al.ToName()}, {target.ToSized(4).ToName()}");
         if (target == Register.rax) operands.Store(Register.rax, destination);
     }
@@ -230,12 +230,12 @@ public sealed class CodeGenerator
     // 0 なら je で Else へ、そうでなければ Then へ進む。Then が次のブロックなら jmp を省略する
     void GenerateBranch(Branch branch, BasicBlock? next)
     {
-        var condition = branch.Condition is Variable variable && operands.RegisterOf(variable) is { } register
+        var condition = branch.Condition is Variable variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rax;
         if (condition == Register.rax) operands.Load(branch.Condition, Register.rax);
 
-        var type = OperandEmitter.TypeOf(branch.Condition);
+        var type = OperandEmitter.GetIrType(branch.Condition);
         code.AppendNewIndentedLine($"cmp{type.GetOperationSuffix()} $0, {condition.ToSized(type.GetOperationWidth()).ToName()}");
         code.AppendNewIndentedLine($"je {BlockLabel(branch.Else)}");
         if (branch.Then != next) code.AppendNewIndentedLine($"jmp {BlockLabel(branch.Then)}");
@@ -319,7 +319,7 @@ public sealed class CodeGenerator
         for (var i = 0; i < parameters.Count; i++)
         {
             if (i < registers.Count) operands.Store(registers[i], parameters[i]);
-            else if (operands.RegisterOf(parameters[i]) is { } register) operands.LoadFromStack(parameters[i], register);
+            else if (operands.GetAssignedRegister(parameters[i]) is { } register) operands.LoadFromStack(parameters[i], register);
         }
     }
 }

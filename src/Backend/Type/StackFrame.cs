@@ -28,7 +28,7 @@ public class StackFrame
 
     StackLayout? layout;
 
-    public int OffsetOf(Variable variable) =>
+    public int GetStackOffset(Variable variable) =>
         Layout().Offsets.TryGetValue(variable, out var offset)
             ? offset
             : throw new InvalidOperationException($"variable not found in stack frame: {variable.Name ?? "<temp>"}");

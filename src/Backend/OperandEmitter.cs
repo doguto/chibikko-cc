@@ -10,7 +10,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     // 定数は即値、変数は rbp 相対で読み込む。レジスタは型の演算幅の下位ビットのみ有効とする
     public void Load(Operand operand, Register register)
     {
-        if (operand is Variable temp && RegisterOf(temp) is { } source)
+        if (operand is Variable temp && GetAssignedRegister(temp) is { } source)
         {
             if (source != register) code.AppendNewIndentedLine($"movq {source.ToName()}, {register.ToName()}");
             return;
@@ -36,13 +36,13 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
         var suffix = variable.Type.GetAssemblySuffix();
         var instruction = suffix is 'q' or 'l' ? $"mov{suffix}" : $"movs{suffix}l";
         var target = register.ToSized(variable.Type.GetOperationWidth());
-        code.AppendNewIndentedLine($"{instruction} {context.OffsetOf(variable)}({Register.rbp.ToName()}), {target.ToName()}");
+        code.AppendNewIndentedLine($"{instruction} {context.GetStackOffset(variable)}({Register.rbp.ToName()}), {target.ToName()}");
     }
 
     // レジスタ上の変数には 64bit のまま転送し、それ以外は変数の幅に合わせて rbp 相対で書き込む
     public void Store(Register source, Variable destination)
     {
-        if (RegisterOf(destination) is { } target)
+        if (GetAssignedRegister(destination) is { } target)
         {
             if (source != target) code.AppendNewIndentedLine($"movq {source.ToName()}, {target.ToName()}");
             return;
@@ -54,35 +54,35 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     {
         var suffix = destination.Type.GetAssemblySuffix();
         var sized = source.ToSized(destination.Type.GetWidth());
-        code.AppendNewIndentedLine($"mov{suffix} {sized.ToName()}, {context.OffsetOf(destination)}({Register.rbp.ToName()})");
+        code.AppendNewIndentedLine($"mov{suffix} {sized.ToName()}, {context.GetStackOffset(destination)}({Register.rbp.ToName()})");
     }
 
-    public Register? RegisterOf(Variable variable) =>
+    public Register? GetAssignedRegister(Variable variable) =>
         context.Allocation.GetLocation(variable) is InRegister { Register: var register }
             ? register
             : null;
 
     public bool IsIn(Operand operand, Register register) =>
-        operand is Variable variable && RegisterOf(variable) == register;
+        operand is Variable variable && GetAssignedRegister(variable) == register;
 
     public string SourceOperand(Operand operand)
     {
-        var width = TypeOf(operand).GetOperationWidth();
+        var width = GetIrType(operand).GetOperationWidth();
         switch (operand)
         {
             case IntegerConstant constant when constant.Value is >= int.MinValue and <= int.MaxValue:
                 return $"${constant.Value}";
-            case Variable variable when RegisterOf(variable) is { } register:
+            case Variable variable when GetAssignedRegister(variable) is { } register:
                 return register.ToSized(width).ToName();
             case Variable variable when variable.Type.GetWidth() == width:
-                return $"{context.OffsetOf(variable)}({Register.rbp.ToName()})";
+                return $"{context.GetStackOffset(variable)}({Register.rbp.ToName()})";
             default:
                 Load(operand, Register.rcx);
                 return Register.rcx.ToSized(width).ToName();
         }
     }
 
-    public static IrType TypeOf(Operand operand) => operand switch
+    public static IrType GetIrType(Operand operand) => operand switch
     {
         Variable variable => variable.Type,
         Constant constant => constant.Type,

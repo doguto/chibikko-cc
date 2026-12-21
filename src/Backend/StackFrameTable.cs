@@ -10,7 +10,7 @@ sealed class StackFrameTable(StackFramer stackFramer)
 
     public StackFrame Get(IrFunction function) => Resolve(function).Frame;
 
-    public AllocationResult AllocationOf(IrFunction function) => Resolve(function).Allocation;
+    public AllocationResult GetAllocation(IrFunction function) => Resolve(function).Allocation;
 
     (StackFrame Frame, AllocationResult Allocation) Resolve(IrFunction function)
     {

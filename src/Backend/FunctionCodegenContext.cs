@@ -16,7 +16,7 @@ sealed class FunctionCodegenContext(
     public StackFrameTable Frames { get; } = frames;
     public Queue<Operand> PendingArguments { get; } = new();
 
-    public int OffsetOf(Variable variable) => Frame.OffsetOf(variable);
+    public int GetStackOffset(Variable variable) => Frame.GetStackOffset(variable);
 
-    public StackFrame FrameOf(IrFunction callee) => Frames.Get(callee);
+    public StackFrame GetStackFrame(IrFunction callee) => Frames.Get(callee);
 }
