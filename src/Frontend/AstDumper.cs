@@ -42,30 +42,30 @@ public static class AstDumper
     static (string Header, List<Node> Children) Describe(object value) => value switch
     {
         FunctionDeclaration f => (
-            $"FunctionDecl {f.Name.Text} '{f.ResolvedReturnType} ({string.Join(", ", f.Parameters.Select(p => p.ResolvedType))})'",
+            $"FunctionDeclaration {f.Name.Text} '{f.ResolvedReturnType} ({string.Join(", ", f.Parameters.Select(p => p.ResolvedType))})'",
             [.. f.Parameters.Select(p => new Ast(p)), new Ast(f.Body)]),
-        ParameterDeclaration p => ($"ParmVarDecl {p.Name.Text} '{p.ResolvedType}'", []),
+        ParameterDeclaration p => ($"ParameterDeclaration {p.Name.Text} '{p.ResolvedType}'", []),
 
-        Block b => ("CompoundStmt", [.. b.Statements.Select(s => new Ast(s))]),
-        DeclarationStatement d => ($"VarDecl {d.Name.Text} '{d.ResolvedType}'", Children(d.Initializer)),
-        ReturnStatement r => ("ReturnStmt", Children(r.Value)),
-        ExpressionStatement e => ("ExprStmt", Children(e.Expression)),
-        IfStatement i => ("IfStmt", [new Ast(i.Condition), new Ast(i.Then), .. Children(i.Else)]),
-        WhileStatement w => ("WhileStmt", [new Ast(w.Condition), new Ast(w.Body)]),
-        ForStatement f => ("ForStmt", [
-            Optional("Init", f.Initializer),
-            Optional("Cond", f.Condition),
+        Block b => ("Block", [.. b.Statements.Select(s => new Ast(s))]),
+        DeclarationStatement d => ($"DeclarationStatement {d.Name.Text} '{d.ResolvedType}'", Children(d.Initializer)),
+        ReturnStatement r => ("ReturnStatement", Children(r.Value)),
+        ExpressionStatement e => ("ExpressionStatement", Children(e.Expression)),
+        IfStatement i => ("IfStatement", [new Ast(i.Condition), new Ast(i.Then), .. Children(i.Else)]),
+        WhileStatement w => ("WhileStatement", [new Ast(w.Condition), new Ast(w.Body)]),
+        ForStatement f => ("ForStatement", [
+            Optional("Initializer", f.Initializer),
+            Optional("Condition", f.Condition),
             Optional("Step", f.Step),
             new Ast(f.Body)]),
 
         LiteralExpression l => ($"{LiteralName(l.Token.Kind)} '{l.Type}' {l.Token.Text}", []),
-        DeclarationReferenceExpression r => ($"DeclRefExpr '{r.Type}' {r.Name.Text}", []),
-        CallExpression c => ($"CallExpr '{c.Type}' {c.Callee.Text}", [.. c.Arguments.Select(a => new Ast(a))]),
-        UnaryExpression u => ($"UnaryOperator '{u.Type}' '{u.Operator.Text}'", [new Ast(u.Operand)]),
-        BinaryExpression b => ($"BinaryOperator '{b.Type}' '{b.Operator.Text}'", [new Ast(b.Left), new Ast(b.Right)]),
-        AssignmentExpression a => ($"AssignOperator '{a.Type}' '{a.Operator.Text}'", [new Ast(a.Target), new Ast(a.Value)]),
-        ImplicitCastExpression c => ($"ImplicitCastExpr '{c.Type}' <{c.Kind}>", [new Ast(c.Operand)]),
-        ArraySubscriptExpression s => ($"ArraySubscriptExpr '{s.Type}' lvalue", [new Ast(s.Base), new Ast(s.Index)]),
+        DeclarationReferenceExpression r => ($"DeclarationReferenceExpression '{r.Type}' {r.Name.Text}", []),
+        CallExpression c => ($"CallExpression '{c.Type}' {c.Callee.Text}", [.. c.Arguments.Select(a => new Ast(a))]),
+        UnaryExpression u => ($"UnaryExpression '{u.Type}' '{u.Operator.Text}'", [new Ast(u.Operand)]),
+        BinaryExpression b => ($"BinaryExpression '{b.Type}' '{b.Operator.Text}'", [new Ast(b.Left), new Ast(b.Right)]),
+        AssignmentExpression a => ($"AssignmentExpression '{a.Type}' '{a.Operator.Text}'", [new Ast(a.Target), new Ast(a.Value)]),
+        ImplicitCastExpression c => ($"ImplicitCastExpression '{c.Type}' <{c.Kind}>", [new Ast(c.Operand)]),
+        ArraySubscriptExpression s => ($"ArraySubscriptExpression '{s.Type}' lvalue", [new Ast(s.Base), new Ast(s.Index)]),
 
         _ => throw new NotSupportedException($"Unsupported AST node: {value.GetType().Name}"),
     };
