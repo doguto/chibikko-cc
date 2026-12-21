@@ -15,7 +15,16 @@ public enum IrType
 
 public static class TypeExtention
 {
-    public static IrType ToIrType(this BuiltinType type)
+    // ポインタは 64bit 整数として扱う
+    public static IrType ToIrType(this CType type) => type switch
+    {
+        BuiltinType builtin => builtin.ToIrType(),
+        PointerType => IrType.I64,
+        ArrayType => throw new InvalidOperationException("array has no IrType"),
+        _ => throw new UnreachableException($"Unknown CType: {type.GetType().Name}"),
+    };
+
+    static IrType ToIrType(this BuiltinType type)
     {
         return type.Kind switch
         {

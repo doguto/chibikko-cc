@@ -90,6 +90,11 @@ public class IrGenerator
 
     void GenerateDeclaration(FunctionContext context, DeclarationStatement declaration)
     {
+        if (declaration.ResolvedType is ArrayType)
+        {
+            throw new NotSupportedException($"array is not supported: {declaration.ResolvedType}");
+        }
+
         var variable = context.DeclareLocal(declaration);
         if (declaration.Initializer is null)
         {
@@ -131,7 +136,7 @@ public class IrGenerator
 
     void GenerateWhile(FunctionContext context, WhileStatement whileStatement)
     {
-        var conditionBlock = context.NewBlock("while.cond");
+        var conditionBlock = context.NewBlock("while.condition");
         var bodyBlock = context.NewBlock("while.body");
         var endBlock = context.NewBlock("while.end");
 
@@ -150,7 +155,7 @@ public class IrGenerator
 
     void GenerateFor(FunctionContext context, ForStatement forStatement)
     {
-        var conditionBlock = context.NewBlock("for.cond");
+        var conditionBlock = context.NewBlock("for.condition");
         var bodyBlock = context.NewBlock("for.body");
         var stepBlock = context.NewBlock("for.step");
         var endBlock = context.NewBlock("for.end");
@@ -196,7 +201,7 @@ public class IrGenerator
             UnaryExpression unary => GenerateUnary(context, unary),
             BinaryExpression binary => GenerateBinary(context, binary),
             AssignmentExpression assignment => GenerateAssignment(context, assignment),
-            ImplicitCastExpression cast => throw new NotSupportedException($"ImplicitCastExpression is not supported: {cast.Operand.Type} -> {cast.Type}"),
+            ImplicitCastExpression cast => throw new NotSupportedException($"ImplicitCastExpression is not supported: {cast.Kind} ({cast.Operand.Type} -> {cast.Type})"),
             _ => throw new NotSupportedException($"Unsupported expression: {expression.GetType().Name}"),
         };
     }

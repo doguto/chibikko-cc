@@ -1,3 +1,4 @@
+using System.Globalization;
 using Chibikko.Common;
 using Chibikko.Frontend.Type;
 
@@ -68,12 +69,12 @@ public sealed class SemanticAnalyzer
         Expression? initializer
     )
     {
-        if (lengths.Count != 0)
+        var resolved = ResolveArrayType(VariableType(type), lengths);
+        if (resolved is ArrayType && initializer is not null)
         {
-            throw new CompileException("array type is not supported", lengths[0].Offset);
+            throw new CompileException("array initializer is not supported", name.Offset);
         }
 
-        var resolved = VariableType(type);
         var declaration = new DeclarationStatement(type, name, initializer is null ? null : ConvertTo(initializer, resolved))
         {
             ResolvedType = resolved,
@@ -148,18 +149,17 @@ public sealed class SemanticAnalyzer
 
     public UnaryExpression ActOnUnaryOperator(Token operatorToken, Expression operand)
     {
-        RequireArithmetic(operand);
-        var type = BuiltinType.Promote(operand.Type);
+        var type = BuiltinType.Promote(RequireArithmetic(operand));
         return new UnaryExpression(operatorToken, ConvertTo(operand, type)) { Type = type };
     }
 
     public BinaryExpression ActOnBinaryOperator(Token operatorToken, Expression left, Expression right)
     {
-        RequireArithmetic(left);
-        RequireArithmetic(right);
+        var leftType = RequireArithmetic(left);
+        var rightType = RequireArithmetic(right);
 
         // 両辺を共通の型にそろえてから計算する
-        var common = BuiltinType.UsualArithmeticConversion(left.Type, right.Type);
+        var common = BuiltinType.UsualArithmeticConversion(leftType, rightType);
         var isComparison = operatorToken.Kind is TokenKind.EqualEqual or TokenKind.NotEqual
             or TokenKind.Less or TokenKind.LessEqual or TokenKind.Greater or TokenKind.GreaterEqual;
 
@@ -169,11 +169,28 @@ public sealed class SemanticAnalyzer
         };
     }
 
-    public ArraySubscriptExpression ActOnArraySubscript(Expression @base, Token bracket, Expression index) =>
-        throw new CompileException("subscripted value is not an array or pointer", bracket.Offset);
+    // a[i] の a は decay してポインタにし、i は整数型のまま持つ
+    public ArraySubscriptExpression ActOnArraySubscript(Expression @base, Token bracket, Expression index)
+    {
+        var pointer = DecayArrayToPointer(@base);
+        if (pointer.Type is not PointerType { Pointee: var element })
+        {
+            throw new CompileException("subscripted value is not an array or pointer", bracket.Offset);
+        }
+        if (index.Type is not BuiltinType { IsInteger: true })
+        {
+            throw new CompileException("array subscript is not an integer", Offset(index));
+        }
+        return new ArraySubscriptExpression(pointer, bracket, index) { Type = element };
+    }
 
     public AssignmentExpression ActOnAssignment(Expression target, Token operatorToken, Expression value)
     {
+        // 配列は場所を持つが代入できない
+        if (target.Type is ArrayType)
+        {
+            throw new CompileException($"array type '{target.Type}' is not assignable", operatorToken.Offset);
+        }
         if (!target.IsAddressable)
         {
             throw new CompileException("expression is not assignable", operatorToken.Offset);
@@ -183,26 +200,61 @@ public sealed class SemanticAnalyzer
 
     // ---- 型 ----
 
-    // 型が違えば ImplicitCastExpression で包む
-    Expression ConvertTo(Expression expression, BuiltinType type)
+    // 型が違えば ImplicitCastExpression で包む。算術型どうしの変換のみ扱う
+    static Expression ConvertTo(Expression expression, CType type)
     {
         if (expression.Type == type)
         {
             return expression;
         }
-        if (expression.Type == BuiltinType.Void || type == BuiltinType.Void)
+        if (expression.Type is not BuiltinType { IsArithmetic: true } from || type is not BuiltinType { IsArithmetic: true } to)
         {
             throw new CompileException($"cannot convert '{expression.Type}' to '{type}'", Offset(expression));
         }
-        return new ImplicitCastExpression(expression) { Type = type };
+        return new ImplicitCastExpression(DetermineCastKind(from, to), expression) { Type = type };
     }
 
-    static void RequireArithmetic(Expression expression)
+    static CastKind DetermineCastKind(BuiltinType from, BuiltinType to) => (from.IsInteger, to.IsInteger) switch
     {
-        if (!expression.Type.IsArithmetic)
+        (true, true) => to == BuiltinType.Bool ? CastKind.IntegralToBoolean : CastKind.IntegralCast,
+        (true, false) => CastKind.IntegralToFloating,
+        (false, true) => CastKind.FloatingToIntegral,
+        (false, false) => CastKind.FloatingCast,
+    };
+
+    // 配列型の式を先頭要素へのポインタに変換する
+    static Expression DecayArrayToPointer(Expression expression) =>
+        expression.Type is ArrayType array
+            ? new ImplicitCastExpression(CastKind.ArrayToPointerDecay, expression) { Type = PointerType.GetOrCreate(array.Element) }
+            : expression;
+
+    static BuiltinType RequireArithmetic(Expression expression)
+    {
+        if (expression.Type is not BuiltinType { IsArithmetic: true } type)
         {
             throw new CompileException($"invalid operand of type '{expression.Type}'", Offset(expression));
         }
+        return type;
+    }
+
+    // int a[2][3] は ArrayType(ArrayType(int, 3), 2) なので内側の次元から包む
+    static CType ResolveArrayType(CType element, List<Token> lengths)
+    {
+        var type = element;
+        foreach (var length in Enumerable.Reverse(lengths))
+        {
+            if (!long.TryParse(length.Text.TrimEnd('l', 'L'), CultureInfo.InvariantCulture, out var value)
+                || value > int.MaxValue / type.Size)
+            {
+                throw new CompileException("array is too large", length.Offset);
+            }
+            if (value <= 0)
+            {
+                throw new CompileException("array size must be positive", length.Offset);
+            }
+            type = ArrayType.GetOrCreate(type, (int)value);
+        }
+        return type;
     }
 
     static BuiltinType ResolveType(Token token) => token.Kind switch

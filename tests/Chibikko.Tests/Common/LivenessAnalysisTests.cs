@@ -20,7 +20,7 @@ public class LivenessAnalysisTests
         var (function, liveness) = Analyze("int main() { int i = 0; int s = 0; while (i < 3) { s = s + i; i = i + 1; } return s; }");
         var i = Named(function, "i");
         var s = Named(function, "s");
-        var condition = function.Blocks.Single(b => b.Name == "while.cond");
+        var condition = function.Blocks.Single(b => b.Name == "while.condition");
 
         Assert.Contains(i, liveness.In(condition));
         Assert.Contains(s, liveness.In(condition));

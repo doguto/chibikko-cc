@@ -17,5 +17,5 @@ public sealed class AllocationResult(
     public IReadOnlySet<Register> UsedRegisters { get; } = usedRegisters;
     public IReadOnlySet<Variable> SpilledTemps { get; } = spilledTemps;
 
-    public Location Of(Variable variable) => locations.GetValueOrDefault(variable) ?? new OnStack();
+    public Location GetLocation(Variable variable) => locations.GetValueOrDefault(variable) ?? new OnStack();
 }
