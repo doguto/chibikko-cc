@@ -136,7 +136,7 @@ public class IrGenerator
 
     void GenerateWhile(FunctionContext context, WhileStatement whileStatement)
     {
-        var conditionBlock = context.NewBlock("while.cond");
+        var conditionBlock = context.NewBlock("while.condition");
         var bodyBlock = context.NewBlock("while.body");
         var endBlock = context.NewBlock("while.end");
 
@@ -155,7 +155,7 @@ public class IrGenerator
 
     void GenerateFor(FunctionContext context, ForStatement forStatement)
     {
-        var conditionBlock = context.NewBlock("for.cond");
+        var conditionBlock = context.NewBlock("for.condition");
         var bodyBlock = context.NewBlock("for.body");
         var stepBlock = context.NewBlock("for.step");
         var endBlock = context.NewBlock("for.end");

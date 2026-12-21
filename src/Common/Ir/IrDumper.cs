@@ -38,14 +38,14 @@ public static class IrDumper
         var parameters = string.Join(", ", function.Parameters.Select(p => $"{names.GetName(p)}: {p.Type}"));
         builder.AppendLine($"function @{function.Name}({parameters}) -> {ReturnTypeName(function)}");
 
-        builder.AppendLine("  var_table:");
+        builder.AppendLine("  variable_table:");
         foreach (var variable in function.Parameters)
         {
-            builder.AppendLine($"    {names.GetName(variable),-6} {variable.Type,-4} param");
+            builder.AppendLine($"    {names.GetName(variable),-6} {variable.Type,-4} parameter");
         }
         foreach (var variable in function.Locals)
         {
-            var kind = variable.Name is null ? "temp" : "local";
+            var kind = variable.Name is null ? "temporary" : "local";
             builder.AppendLine($"    {names.GetName(variable),-6} {variable.Type,-4} {kind}");
         }
 
@@ -61,7 +61,7 @@ public static class IrDumper
             .ToArray();
         foreach (var block in function.Blocks)
         {
-            var predecessors = block.Predecessors.Count == 0 ? "" : $"  ; preds = {string.Join(", ", block.Predecessors.Select(p => p.Name))}";
+            var predecessors = block.Predecessors.Count == 0 ? "" : $"  ; predecessors = {string.Join(", ", block.Predecessors.Select(p => p.Name))}";
             builder.AppendLine($"  {block.Name}:{predecessors}");
             builder.AppendLine($"    ; live-in = {{{LiveText(liveness.In(block))}}}");
             foreach (var quadruple in block.Instructions)
