@@ -8,20 +8,20 @@ public sealed record TranslationUnit(List<FunctionDeclaration> Functions);
 // function ::= type identifier "(" params? ")" block
 public sealed record FunctionDeclaration(Token ReturnType, Token Name, List<ParameterDeclaration> Parameters, Block Body)
 {
-    public required BuiltinType ResolvedReturnType { get; init; }
+    public required CType ResolvedReturnType { get; init; }
 }
 
 public interface IVariableDeclaration
 {
     Token Type { get; }
     Token Name { get; }
-    BuiltinType ResolvedType { get; }
+    CType ResolvedType { get; }
 }
 
 // params ::= type identifier ("," type identifier)*
 public sealed record ParameterDeclaration(Token Type, Token Name) : IVariableDeclaration
 {
-    public required BuiltinType ResolvedType { get; init; }
+    public required CType ResolvedType { get; init; }
 }
 
 // == 文 ==
@@ -35,7 +35,7 @@ public sealed record Block(List<Statement> Statements) : Statement;
 // declaration ::= type identifier ("[" integer "]")* ("=" expression)? ";"
 public sealed record DeclarationStatement(Token Type, Token Name, Expression? Initializer) : Statement, IVariableDeclaration
 {
-    public required BuiltinType ResolvedType { get; init; }
+    public required CType ResolvedType { get; init; }
 }
 
 // "return" expression? ";"
@@ -58,7 +58,7 @@ public sealed record ForStatement(Token Keyword, Expression? Initializer, Expres
 
 public abstract record Expression
 {
-    public required BuiltinType Type { get; init; }
+    public required CType Type { get; init; }
     public virtual bool IsAddressable => false;
 }
 
@@ -82,6 +82,7 @@ public sealed record CallExpression(Token Callee, List<Expression> Arguments) : 
 }
 
 // postfix ::= primary "[" expression "]"
+// Base は decay 済みのポインタ型、Index は変換しない整数型
 public sealed record ArraySubscriptExpression(Expression Base, Token Bracket, Expression Index) : Expression
 {
     public override bool IsAddressable => true;
@@ -100,4 +101,15 @@ public sealed record BinaryExpression(Token Operator, Expression Left, Expressio
 public sealed record AssignmentExpression(Expression Target, Token Operator, Expression Value) : Expression;
 
 // Sema が挿入する暗黙の型変換。変換先は Type
-public sealed record ImplicitCastExpression(Expression Operand) : Expression;
+public sealed record ImplicitCastExpression(CastKind Kind, Expression Operand) : Expression;
+
+// 暗黙の型変換の種類。Clang の CK_* に倣う
+public enum CastKind
+{
+    ArrayToPointerDecay,  // int[3] → int*
+    IntegralCast,         // int → long など
+    IntegralToBoolean,    // int → bool
+    IntegralToFloating,   // int → double など
+    FloatingToIntegral,   // double → int など
+    FloatingCast,         // float → double など
+}

@@ -90,6 +90,11 @@ public class IrGenerator
 
     void GenerateDeclaration(FunctionContext context, DeclarationStatement declaration)
     {
+        if (declaration.ResolvedType is ArrayType)
+        {
+            throw new NotSupportedException($"array is not supported: {declaration.ResolvedType}");
+        }
+
         var variable = context.DeclareLocal(declaration);
         if (declaration.Initializer is null)
         {
@@ -196,7 +201,7 @@ public class IrGenerator
             UnaryExpression unary => GenerateUnary(context, unary),
             BinaryExpression binary => GenerateBinary(context, binary),
             AssignmentExpression assignment => GenerateAssignment(context, assignment),
-            ImplicitCastExpression cast => throw new NotSupportedException($"ImplicitCastExpression is not supported: {cast.Operand.Type} -> {cast.Type}"),
+            ImplicitCastExpression cast => throw new NotSupportedException($"ImplicitCastExpression is not supported: {cast.Kind} ({cast.Operand.Type} -> {cast.Type})"),
             _ => throw new NotSupportedException($"Unsupported expression: {expression.GetType().Name}"),
         };
     }

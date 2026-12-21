@@ -25,7 +25,7 @@ public class SemanticAnalyzerTests
     [InlineData("true;", BuiltinKind.Bool)]
     public void Literal_HasTypeFromSuffix(string body, BuiltinKind expected)
     {
-        Assert.Equal(expected, AnalyzeExpression(body).Type!.Kind);
+        Assert.Equal(expected, Assert.IsType<BuiltinType>(AnalyzeExpression(body).Type).Kind);
     }
 
     [Fact]
@@ -109,6 +109,76 @@ public class SemanticAnalyzerTests
         Assert.Equal(BuiltinType.Bool, whileStatement.Condition.Type);
     }
 
+    [Fact]
+    public void ArrayDeclaration_HasArrayType()
+    {
+        var unit = Analyze("int main() { int a[3]; char m[2][3]; }");
+        var statements = unit.Functions[0].Body.Statements;
+
+        var array = Assert.IsType<ArrayType>(Assert.IsType<DeclarationStatement>(statements[0]).ResolvedType);
+        Assert.Same(BuiltinType.Int, array.Element);
+        Assert.Equal(3, array.Length);
+
+        // 内側の次元ほど要素型の側になる
+        var matrix = Assert.IsType<DeclarationStatement>(statements[1]).ResolvedType;
+        Assert.Same(ArrayType.Of(ArrayType.Of(BuiltinType.Char, 3), 2), matrix);
+    }
+
+    [Fact]
+    public void ArraySubscript_DecaysBaseAndKeepsIndexType()
+    {
+        var subscript = Assert.IsType<ArraySubscriptExpression>(AnalyzeExpression("int a[3]; char i; a[i];"));
+
+        Assert.Same(BuiltinType.Int, subscript.Type);
+        var decay = Assert.IsType<ImplicitCastExpression>(subscript.Base);
+        Assert.Equal(CastKind.ArrayToPointerDecay, decay.Kind);
+        Assert.Same(PointerType.To(BuiltinType.Int), decay.Type);
+        Assert.Same(ArrayType.Of(BuiltinType.Int, 3), decay.Operand.Type);
+
+        // 添字は変換しない
+        Assert.IsType<DeclarationReferenceExpression>(subscript.Index);
+        Assert.Same(BuiltinType.Char, subscript.Index.Type);
+    }
+
+    [Fact]
+    public void MultidimensionalSubscript_DecaysInnerSubscript()
+    {
+        var outer = Assert.IsType<ArraySubscriptExpression>(AnalyzeExpression("int m[2][3]; m[1][2];"));
+
+        Assert.Same(BuiltinType.Int, outer.Type);
+        var decay = Assert.IsType<ImplicitCastExpression>(outer.Base);
+        Assert.Same(PointerType.To(BuiltinType.Int), decay.Type);
+
+        var inner = Assert.IsType<ArraySubscriptExpression>(decay.Operand);
+        Assert.Same(ArrayType.Of(BuiltinType.Int, 3), inner.Type);
+        Assert.Same(PointerType.To(ArrayType.Of(BuiltinType.Int, 3)), inner.Base.Type);
+    }
+
+    [Fact]
+    public void AssignmentToSubscript_ConvertsValueToElementType()
+    {
+        var assignment = Assert.IsType<AssignmentExpression>(AnalyzeExpression("long a[3]; a[0] = 1;"));
+
+        Assert.IsType<ArraySubscriptExpression>(assignment.Target);
+        Assert.Same(BuiltinType.Long, assignment.Type);
+        var cast = Assert.IsType<ImplicitCastExpression>(assignment.Value);
+        Assert.Equal(CastKind.IntegralCast, cast.Kind);
+    }
+
+    [Theory]
+    [InlineData("long x = 1;", CastKind.IntegralCast)]
+    [InlineData("bool x = 1;", CastKind.IntegralToBoolean)]
+    [InlineData("double x = 1;", CastKind.IntegralToFloating)]
+    [InlineData("int x = 1.0;", CastKind.FloatingToIntegral)]
+    [InlineData("float x = 1.0;", CastKind.FloatingCast)]
+    public void ImplicitCast_HasKind(string body, CastKind expected)
+    {
+        var declaration = Assert.IsType<DeclarationStatement>(
+            Analyze($"int main() {{ {body} }}").Functions[0].Body.Statements[0]);
+
+        Assert.Equal(expected, Assert.IsType<ImplicitCastExpression>(declaration.Initializer).Kind);
+    }
+
     [Theory]
     [InlineData("int main() { x; }")]                          // 未宣言の変数
     [InlineData("int main() { int x; int x; }")]               // 同じスコープでの再宣言
@@ -124,7 +194,15 @@ public class SemanticAnalyzerTests
     [InlineData("int main() { int a; a + 1 = 2; }")]            // 代入できない式
     [InlineData("int f() { return 0; } int main() { f() = 1; }")] // 代入できない式
     [InlineData("int main() { int a; a[0]; }")]                 // 配列でない値に添字
-    [InlineData("int main() { int a[3]; }")]                    // 配列型は未対応
+    [InlineData("int main() { int a[3]; a = 1; }")]             // 配列への代入
+    [InlineData("int main() { int a[3]; a[1.0]; }")]            // 整数でない添字
+    [InlineData("int main() { int a[0]; }")]                    // 要素数 0
+    [InlineData("int main() { int a[3000000000]; }")]           // 大きすぎる配列
+    [InlineData("int main() { void a[3]; }")]                   // void の配列
+    [InlineData("int main() { int a[3] = 1; }")]                // 配列の初期化子は未対応
+    [InlineData("int main() { int a[3]; int x = a; }")]         // 配列を int に変換
+    [InlineData("int main() { int a[3]; a + 1; }")]             // 配列の算術演算
+    [InlineData("int main() { int a[3]; a[0][0]; }")]           // int に添字
     public void InvalidProgram_Throws(string source)
     {
         Assert.Throws<CompileException>(() => Analyze(source));
