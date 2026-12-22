@@ -28,31 +28,37 @@ public class StackFrame
 
     StackLayout? layout;
 
-    public int GetStackOffset(Variable variable) =>
-        Layout().Offsets.TryGetValue(variable, out var offset)
+    public int GetStackOffset(Operand owner) =>
+        Layout().Offsets.TryGetValue(owner, out var offset)
             ? offset
-            : throw new InvalidOperationException($"variable not found in stack frame: {variable.Name ?? "<temp>"}");
+            : throw new InvalidOperationException($"not found in stack frame: {OwnerName(owner)}");
+
+    static string OwnerName(Operand owner) => owner switch
+    {
+        Variable variable => variable.Name ?? "<temporary>",
+        _ => owner.GetType().Name,
+    };
 
     StackLayout Layout()
     {
         if (layout is not null) return layout;
 
-        Dictionary<Variable, int> offsets = new(ReferenceEqualityComparer.Instance);
+        Dictionary<Operand, int> offsets = new(ReferenceEqualityComparer.Instance);
 
         var above = MemoryArgumentsOffset;
         foreach (var piece in MemoryArguments)
         {
-            if (piece.Variable is { } variable) offsets[variable] = above;
+            offsets[piece.Owner] = above;
             above += 8;
         }
 
         var below = PreviousBasePointerOffset - 8 * SavedRegisters.Count;
         foreach (var piece in RegisterParameters.Concat(LocalVariables).Concat(TemporaryVariables))
         {
-            var width = Math.Max(piece.Width, 1);
-            below -= width;
-            below = -((-below + width - 1) / width * width);
-            if (piece.Variable is { } variable) offsets[variable] = below;
+            // 下に伸ばしてから、アライメントの倍数に切り下げる
+            below -= piece.Size;
+            below = -((-below + piece.Alignment - 1) / piece.Alignment * piece.Alignment);
+            offsets[piece.Owner] = below;
         }
 
         layout = new StackLayout(offsets, below);
@@ -60,9 +66,11 @@ public class StackFrame
     }
 }
 
-public record StackLayout(Dictionary<Variable, int> Offsets, int Bottom);
+public record StackLayout(Dictionary<Operand, int> Offsets, int Bottom);
 
-public record StackPiece(IrType? type, Variable? Variable = null)
+// スタック上に置く 1 つの領域。Owner はその領域を使うオペランド
+public record StackPiece(int Size, int Alignment, Operand Owner)
 {
-    public int Width => type.HasValue ? type.Value.GetWidth() : 0;
+    public static StackPiece CreateFromVariable(Variable variable) =>
+        new(variable.Type.GetWidth(), variable.Type.GetWidth(), variable);
 }

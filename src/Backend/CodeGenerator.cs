@@ -160,7 +160,7 @@ public sealed class CodeGenerator
             : Register.rax;
 
         operands.Load(quadruple.Source1!, target);
-        code.AppendNewIndentedLine($"{instruction}{destination.Type.GetOperationSuffix()} {operands.SourceOperand(quadruple.Source2!)}, {target.ToSized(destination.Type.GetOperationWidth()).ToName()}");
+        code.AppendNewIndentedLine($"{destination.Type.GetOperationInstruction(instruction)} {operands.SourceOperand(quadruple.Source2!)}, {destination.Type.GetOperationRegisterName(target)}");
         if (target == Register.rax) operands.Store(Register.rax, destination);
     }
 
@@ -169,14 +169,13 @@ public sealed class CodeGenerator
     void GenerateDivide(Quadruple quadruple)
     {
         var destination = (quadruple.Destination as Variable)!;
-        var width = destination.Type.GetOperationWidth();
         operands.Load(quadruple.Source1!, Register.rax);
         var divisor = quadruple.Source2 is Variable variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rcx;
         if (divisor == Register.rcx) operands.Load(quadruple.Source2!, Register.rcx);
-        code.AppendNewIndentedLine(width == 8 ? "cqto" : "cltd");
-        code.AppendNewIndentedLine($"idiv{destination.Type.GetOperationSuffix()} {divisor.ToSized(width).ToName()}"); // rax に商, rdx に余りが格納される
+        code.AppendNewIndentedLine(destination.Type.GetOperationWidth() == 8 ? "cqto" : "cltd");
+        code.AppendNewIndentedLine($"{destination.Type.GetOperationInstruction("idiv")} {destination.Type.GetOperationRegisterName(divisor)}"); // rax に商, rdx に余りが格納される
         operands.Store(Register.rax, destination);
     }
 
@@ -186,7 +185,7 @@ public sealed class CodeGenerator
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
 
         operands.Load(quadruple.Source1!, target);
-        code.AppendNewIndentedLine($"neg{destination.Type.GetOperationSuffix()} {target.ToSized(destination.Type.GetOperationWidth()).ToName()}");
+        code.AppendNewIndentedLine($"{destination.Type.GetOperationInstruction("neg")} {destination.Type.GetOperationRegisterName(target)}");
         if (target == Register.rax) operands.Store(Register.rax, destination);
     }
 
@@ -212,7 +211,7 @@ public sealed class CodeGenerator
         if (left == Register.rax) operands.Load(quadruple.Source1!, Register.rax);
 
         var type = OperandEmitter.GetIrType(quadruple.Source1!);
-        code.AppendNewIndentedLine($"cmp{type.GetOperationSuffix()} {operands.SourceOperand(quadruple.Source2!)}, {left.ToSized(type.GetOperationWidth()).ToName()}");
+        code.AppendNewIndentedLine($"{type.GetOperationInstruction("cmp")} {operands.SourceOperand(quadruple.Source2!)}, {type.GetOperationRegisterName(left)}");
         code.AppendNewIndentedLine($"{instruction} {Register.al.ToName()}");
 
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
@@ -236,7 +235,7 @@ public sealed class CodeGenerator
         if (condition == Register.rax) operands.Load(branch.Condition, Register.rax);
 
         var type = OperandEmitter.GetIrType(branch.Condition);
-        code.AppendNewIndentedLine($"cmp{type.GetOperationSuffix()} $0, {condition.ToSized(type.GetOperationWidth()).ToName()}");
+        code.AppendNewIndentedLine($"{type.GetOperationInstruction("cmp")} $0, {type.GetOperationRegisterName(condition)}");
         code.AppendNewIndentedLine($"je {BlockLabel(branch.Else)}");
         if (branch.Then != next) code.AppendNewIndentedLine($"jmp {BlockLabel(branch.Then)}");
     }
@@ -319,7 +318,7 @@ public sealed class CodeGenerator
         for (var i = 0; i < parameters.Count; i++)
         {
             if (i < registers.Count) operands.Store(registers[i], parameters[i]);
-            else if (operands.GetAssignedRegister(parameters[i]) is { } register) operands.LoadFromStack(parameters[i], register);
+            else if (operands.GetAssignedRegister(parameters[i]) is { } register) operands.LoadVariableFromStack(parameters[i], register);
         }
     }
 }
