@@ -8,13 +8,13 @@ public class StackFramer
     public StackFrame GenerateStackFrameInfo(IrFunction irFunction, AllocationResult allocation)
     {
         var registerCount = RegisterGroup.IntArgumentRegisters().Count;
-        List<StackPiece> parameters = irFunction.Parameters.Select(x => StackPiece.ForVariable(x)).ToList();
+        List<StackPiece> parameters = irFunction.Parameters.Select(x => StackPiece.CreateFromVariable(x)).ToList();
         List<StackPiece> registerParameters = parameters.Take(registerCount).ToList();
         List<StackPiece> memoryArguments = parameters.Skip(registerCount).ToList();
-        List<StackPiece> localVariables = irFunction.Locals.Where(x => !x.IsTemporary).Select(x => StackPiece.ForVariable(x)).ToList();
+        List<StackPiece> localVariables = irFunction.Locals.Where(x => !x.IsTemporary).Select(x => StackPiece.CreateFromVariable(x)).ToList();
         List<StackPiece> temporaryVariables = irFunction.Locals
             .Where(x => x.IsTemporary && allocation.SpilledTemps.Contains(x))
-            .Select(x => StackPiece.ForVariable(x))
+            .Select(x => StackPiece.CreateFromVariable(x))
             .ToList();
 
         StackFrame stackFrame = new()

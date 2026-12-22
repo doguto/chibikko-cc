@@ -71,6 +71,6 @@ public record StackLayout(Dictionary<Operand, int> Offsets, int Bottom);
 // スタック上に置く 1 つの領域。Owner はその領域を使うオペランド
 public record StackPiece(int Size, int Alignment, Operand Owner)
 {
-    public static StackPiece ForVariable(Variable variable) =>
+    public static StackPiece CreateFromVariable(Variable variable) =>
         new(variable.Type.GetWidth(), variable.Type.GetWidth(), variable);
 }
