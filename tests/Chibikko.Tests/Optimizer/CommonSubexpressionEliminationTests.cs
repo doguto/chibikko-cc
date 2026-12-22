@@ -88,4 +88,37 @@ public class CommonSubexpressionEliminationTests
 
         Assert.Equal(2, function.Blocks.Sum(b => Count(b, OperationType.Add)));
     }
+
+    // ソースからはまだ作れない命令列を直接最適化する
+    static BasicBlock Optimize(List<Quadruple> instructions)
+    {
+        var block = new BasicBlock("entry");
+        block.Instructions.AddRange(instructions);
+        var function = new IrFunction("f", null);
+        function.Blocks.Add(block);
+        var ir = new Ir();
+        ir.Functions.Add(function);
+        new CommonSubexpressionElimination().Run(ir);
+        return block;
+    }
+
+    static Quadruple CreateStackObjectAddress(StackObject stackObject) => new()
+    {
+        OperationType = OperationType.GetStackObjectAddress,
+        Destination = new Variable(IrType.I64),
+        Source1 = stackObject,
+    };
+
+    [Fact]
+    public void GetStackObjectAddress_IsSharedPerStackObject()
+    {
+        var a = new StackObject(12, 4, "a");
+        var b = new StackObject(12, 4, "b");
+
+        var block = Optimize([CreateStackObjectAddress(a), CreateStackObjectAddress(a), CreateStackObjectAddress(b)]);
+
+        Assert.Equal(
+            [OperationType.GetStackObjectAddress, OperationType.Assign, OperationType.GetStackObjectAddress],
+            block.Instructions.Select(q => q.OperationType));
+    }
 }

@@ -17,6 +17,11 @@ public sealed class ConstantLeaf(int id, Constant constant) : DagNode(id)
     public Constant Constant { get; } = constant;
 }
 
+public sealed class StackObjectLeaf(int id, StackObject stackObject) : DagNode(id)
+{
+    public StackObject StackObject { get; } = stackObject;
+}
+
 public sealed class InteriorNode(
     int id,
     OperationType operationType,

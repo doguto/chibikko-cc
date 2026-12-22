@@ -34,10 +34,14 @@ public static class AssemblySuffix
 
     // 幅が同じなら mov、4 byte 未満は符号拡張する movs を使う。例: I32 は movl、I8 は movsbl
     // 読み込み先のレジスタ名は GetOperationRegisterName で得る
-    public static string GetLoadInstruction(this IrType type) =>
-        type.GetWidth() == type.GetOperationWidth()
-            ? type.GetMemoryInstruction("mov")
-            : $"movs{GetSuffix(type.GetWidth())}{GetSuffix(type.GetOperationWidth())}";
+    public static string GetLoadInstruction(this IrType type)
+    {
+        if (type.GetWidth() == type.GetOperationWidth())
+        {
+            return type.GetMemoryInstruction("mov");
+        }
+        return $"movs{GetSuffix(type.GetWidth())}{GetSuffix(type.GetOperationWidth())}";
+    }
 
     // https://gondow.github.io/linux-x86-64-programming/x86-list.html#%E5%91%BD%E4%BB%A4%E3%82%B5%E3%83%95%E3%82%A3%E3%83%83%E3%82%AF%E3%82%B9
     static char GetSuffix(int width) => width switch

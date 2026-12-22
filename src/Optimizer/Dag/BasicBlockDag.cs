@@ -7,6 +7,7 @@ public sealed class BasicBlockDag
 {
     readonly Dictionary<(OperationType, DagNode?, DagNode?), InteriorNode> interiors = new();
     readonly Dictionary<(IrType, object), ConstantLeaf> constants = new();
+    readonly Dictionary<StackObject, StackObjectLeaf> stackObjects = new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<Variable, DagNode> current = new(ReferenceEqualityComparer.Instance);
     readonly Dictionary<DagNode, List<Variable>> labels = new(ReferenceEqualityComparer.Instance);
     int nextId;
@@ -34,6 +35,15 @@ public sealed class BasicBlockDag
                     constants[key] = leaf;
                 }
                 return leaf;
+
+            // StackObject のアドレスは関数内で変わらないので、GetStackObjectAddress は共通化できる
+            case StackObject stackObject:
+                if (!stackObjects.TryGetValue(stackObject, out var stackObjectLeaf))
+                {
+                    stackObjectLeaf = new StackObjectLeaf(nextId++, stackObject);
+                    stackObjects[stackObject] = stackObjectLeaf;
+                }
+                return stackObjectLeaf;
 
             default:
                 throw new UnreachableException($"Operand has no dag node: {operand.GetType().Name}");
