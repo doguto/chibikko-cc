@@ -22,9 +22,11 @@ public sealed class CommonSubexpressionElimination : IOptimizationPass
 
     static Quadruple? Rewrite(BasicBlockDag dag, Quadruple quadruple)
     {
-        if (quadruple.OperationType is OperationType.Param) return quadruple;
+        // Store は Destination を持たず、メモリを書き換える副作用があるので何も定義しない
+        if (quadruple.OperationType is OperationType.Param or OperationType.Store) return quadruple;
 
-        if (quadruple.OperationType is OperationType.Call)
+        // Load は間に Store があると同じアドレスでも値が変わるため、共通化しない
+        if (quadruple.OperationType is OperationType.Call or OperationType.Load)
         {
             if (quadruple.Destination is Variable result) dag.Define(result, dag.Opaque(quadruple));
             return quadruple;
