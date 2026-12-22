@@ -68,4 +68,25 @@ public class LivenessAnalysisTests
 
         Assert.Contains(function.Parameters[0], liveness.In(function.Blocks[0]));
     }
+
+    [Fact]
+    public void StoreOperands_AreLiveUntilStore()
+    {
+        var address = new Variable(IrType.I64);
+        var value = new Variable(IrType.I32);
+        var stackObject = new StackObject(4, 4, "a");
+        var getAddress = new Quadruple { OperationType = OperationType.GetStackObjectAddress, Destination = address, Source1 = stackObject };
+        var assign = new Quadruple { OperationType = OperationType.Assign, Destination = value, Source1 = new IntegerConstant(IrType.I32, 1) };
+        var store = new Quadruple { OperationType = OperationType.Store, Source1 = address, Source2 = value };
+
+        var function = new IrFunction("f", null);
+        var block = new BasicBlock("entry");
+        block.Instructions.AddRange([getAddress, assign, store]);
+        block.SetTerminator(new Return(null));
+        function.Blocks.Add(block);
+        var liveness = LivenessAnalysis.Analyze(function);
+
+        Assert.Equal(new HashSet<Variable> { address, value }, liveness.Out(assign));
+        Assert.Empty(liveness.Out(store));
+    }
 }
