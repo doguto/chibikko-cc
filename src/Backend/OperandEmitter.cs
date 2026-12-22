@@ -37,9 +37,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     // address の内容を type の幅で読み込む。4 byte 未満は 32bit に符号拡張する
     public void LoadFromAddress(string address, IrType type, Register register)
     {
-        var suffix = type.GetAssemblySuffix();
-        var instruction = suffix is 'q' or 'l' ? $"mov{suffix}" : $"movs{suffix}l";
-        code.AppendNewIndentedLine($"{instruction} {address}, {register.ToSized(type.GetOperationWidth()).ToName()}");
+        code.AppendNewIndentedLine($"{type.GetLoadInstruction()} {address}, {type.GetOperationRegisterName(register)}");
     }
 
     // レジスタ上の変数には 64bit のまま転送し、それ以外は変数の幅に合わせて rbp 相対で書き込む
@@ -59,7 +57,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     // レジスタの下位 type の幅を address に書き込む
     public void StoreToAddress(Register source, IrType type, string address)
     {
-        code.AppendNewIndentedLine($"mov{type.GetAssemblySuffix()} {source.ToSized(type.GetWidth()).ToName()}, {address}");
+        code.AppendNewIndentedLine($"{type.GetMemoryInstruction("mov")} {type.GetMemoryRegisterName(source)}, {address}");
     }
 
     public Register? GetAssignedRegister(Variable variable) =>
