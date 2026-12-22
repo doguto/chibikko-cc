@@ -16,12 +16,14 @@ public class StackFramer
             .Where(x => x.IsTemporary && allocation.SpilledTemps.Contains(x))
             .Select(x => StackPiece.CreateFromVariable(x))
             .ToList();
+        List<StackPiece> stackObjects = irFunction.StackObjects.Select(StackPiece.CreateFromStackObject).ToList();
 
         StackFrame stackFrame = new()
         {
             MemoryArguments = memoryArguments,
             RegisterParameters = registerParameters,
             LocalVariables = localVariables,
+            StackObjects = stackObjects,
             TemporaryVariables = temporaryVariables,
             SavedRegisters = RegisterGroup.CalleeSavedAllocatableRegisters().Where(allocation.UsedRegisters.Contains).ToList()
         };

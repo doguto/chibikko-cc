@@ -102,6 +102,10 @@ public sealed class CodeGenerator
                     GenerateCall(quadruple);
                     break;
 
+                case OperationType.AddressOf:
+                    GenerateAddressOf(quadruple);
+                    break;
+
                 default:
                     throw new UnreachableException($"Unknown operation type: {quadruple.OperationType}");
             }
@@ -216,6 +220,15 @@ public sealed class CodeGenerator
 
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
         code.AppendNewIndentedLine($"movzbl {Register.al.ToName()}, {target.ToSized(4).ToName()}");
+        if (target == Register.rax) operands.Store(Register.rax, destination);
+    }
+
+    // leaq offset(%rbp), destination
+    void GenerateAddressOf(Quadruple quadruple)
+    {
+        var destination = (quadruple.Destination as Variable)!;
+        var target = operands.GetAssignedRegister(destination) ?? Register.rax;
+        code.AppendNewIndentedLine($"leaq {context.GetStackOffset(quadruple.Source1!)}({Register.rbp.ToName()}), {target.ToName()}");
         if (target == Register.rax) operands.Store(Register.rax, destination);
     }
 

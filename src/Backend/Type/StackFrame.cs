@@ -12,6 +12,7 @@ public class StackFrame
     public required List<StackPiece> MemoryArguments { get; init; }
     public required List<StackPiece> RegisterParameters { get; init; }
     public required List<StackPiece> LocalVariables { get; init; }
+    public required List<StackPiece> StackObjects { get; init; }
     public required List<StackPiece> TemporaryVariables { get; init; }
     public List<Register> SavedRegisters { get; init; } = [];
 
@@ -36,6 +37,7 @@ public class StackFrame
     static string OwnerName(Operand owner) => owner switch
     {
         Variable variable => variable.Name ?? "<temporary>",
+        StackObject stackObject => stackObject.Name,
         _ => owner.GetType().Name,
     };
 
@@ -53,7 +55,7 @@ public class StackFrame
         }
 
         var below = PreviousBasePointerOffset - 8 * SavedRegisters.Count;
-        foreach (var piece in RegisterParameters.Concat(LocalVariables).Concat(TemporaryVariables))
+        foreach (var piece in RegisterParameters.Concat(LocalVariables).Concat(StackObjects).Concat(TemporaryVariables))
         {
             // 下に伸ばしてから、アライメントの倍数に切り下げる
             below -= piece.Size;
@@ -68,9 +70,12 @@ public class StackFrame
 
 public record StackLayout(Dictionary<Operand, int> Offsets, int Bottom);
 
-// スタック上に置く 1 つの領域。Owner はその領域を使うオペランド
+// スタック上に置く 1 つの領域。Owner は Variable か StackObject
 public record StackPiece(int Size, int Alignment, Operand Owner)
 {
     public static StackPiece CreateFromVariable(Variable variable) =>
         new(variable.Type.GetWidth(), variable.Type.GetWidth(), variable);
+
+    public static StackPiece CreateFromStackObject(StackObject stackObject) =>
+        new(stackObject.Size, stackObject.Alignment, stackObject);
 }

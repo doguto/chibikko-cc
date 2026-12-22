@@ -49,6 +49,12 @@ public static class IrDumper
             builder.AppendLine($"    {names.GetName(variable),-6} {variable.Type,-4} {kind}");
         }
 
+        builder.AppendLine("  stack_objects:");
+        foreach (var stackObject in function.StackObjects)
+        {
+            builder.AppendLine($"    {names.GetName(stackObject),-6} size={stackObject.Size} alignment={stackObject.Alignment}");
+        }
+
         var liveness = LivenessAnalysis.Analyze(function);
         var variables = function.Parameters.Concat(function.Locals).ToList();
         string LiveText(IReadOnlySet<Variable> live) =>
@@ -98,10 +104,12 @@ public static class IrDumper
     {
         readonly Dictionary<Operand, string> names = new(ReferenceEqualityComparer.Instance);
         int variableCount;
+        int stackObjectCount;
 
         public string GetName(Operand operand) => operand switch
         {
             Variable variable => names.TryGetValue(variable, out var name) ? name : names[variable] = CreateVariableName(variable),
+            StackObject stackObject => names.TryGetValue(stackObject, out var name) ? name : names[stackObject] = $"#{stackObjectCount++}.{stackObject.Name}",
             IntegerConstant constant => $"{constant.Value}:{constant.Type}",
             FloatConstant constant => $"{constant.Value.ToString("R", CultureInfo.InvariantCulture)}:{constant.Type}",
             FunctionRef function => $"@{function.Function.Name}",
