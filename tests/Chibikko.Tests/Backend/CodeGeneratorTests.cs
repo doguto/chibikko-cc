@@ -23,14 +23,14 @@ public class CodeGeneratorTests
     }
 
     [Fact]
-    public void AddressOf_EmitsLeaq()
+    public void GetStackObjectAddress_EmitsLeaq()
     {
         var stackObject = new StackObject(12, 4, "a");
         var address = new Variable(IrType.I64);
 
         var lines = Emit(
             [stackObject],
-            [new Quadruple { OperationType = OperationType.AddressOf, Destination = address, Source1 = stackObject }],
+            [new Quadruple { OperationType = OperationType.GetStackObjectAddress, Destination = address, Source1 = stackObject }],
             address);
 
         Assert.Contains("leaq -12(%rbp), %r10", lines);

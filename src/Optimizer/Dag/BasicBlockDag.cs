@@ -36,7 +36,7 @@ public sealed class BasicBlockDag
                 }
                 return leaf;
 
-            // StackObject のアドレスは関数内で変わらないので、AddressOf は共通化できる
+            // StackObject のアドレスは関数内で変わらないので、GetStackObjectAddress は共通化できる
             case StackObject stackObject:
                 if (!stackObjects.TryGetValue(stackObject, out var stackObjectLeaf))
                 {

@@ -23,7 +23,7 @@ public enum OperationType
     Param,              // 関数呼び出しの際には Parameter を Param で Call の前に宣言する
     Call,
 
-    AddressOf,          // (AddressOf, destination:I64, stackObject, _) StackObject の先頭アドレス
+    GetStackObjectAddress, // (GetStackObjectAddress, destination:I64, stackObject, _) StackObject の先頭アドレス
 }
 
 public static class OperationTypeExtension

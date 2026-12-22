@@ -102,8 +102,8 @@ public sealed class CodeGenerator
                     GenerateCall(quadruple);
                     break;
 
-                case OperationType.AddressOf:
-                    GenerateAddressOf(quadruple);
+                case OperationType.GetStackObjectAddress:
+                    GenerateStackObjectAddress(quadruple);
                     break;
 
                 default:
@@ -224,7 +224,7 @@ public sealed class CodeGenerator
     }
 
     // leaq offset(%rbp), destination
-    void GenerateAddressOf(Quadruple quadruple)
+    void GenerateStackObjectAddress(Quadruple quadruple)
     {
         var destination = (quadruple.Destination as Variable)!;
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;

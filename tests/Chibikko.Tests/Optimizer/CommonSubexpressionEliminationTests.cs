@@ -102,23 +102,23 @@ public class CommonSubexpressionEliminationTests
         return block;
     }
 
-    static Quadruple AddressOf(StackObject stackObject) => new()
+    static Quadruple CreateStackObjectAddress(StackObject stackObject) => new()
     {
-        OperationType = OperationType.AddressOf,
+        OperationType = OperationType.GetStackObjectAddress,
         Destination = new Variable(IrType.I64),
         Source1 = stackObject,
     };
 
     [Fact]
-    public void AddressOf_IsSharedPerStackObject()
+    public void GetStackObjectAddress_IsSharedPerStackObject()
     {
         var a = new StackObject(12, 4, "a");
         var b = new StackObject(12, 4, "b");
 
-        var block = Optimize([AddressOf(a), AddressOf(a), AddressOf(b)]);
+        var block = Optimize([CreateStackObjectAddress(a), CreateStackObjectAddress(a), CreateStackObjectAddress(b)]);
 
         Assert.Equal(
-            [OperationType.AddressOf, OperationType.Assign, OperationType.AddressOf],
+            [OperationType.GetStackObjectAddress, OperationType.Assign, OperationType.GetStackObjectAddress],
             block.Instructions.Select(q => q.OperationType));
     }
 }

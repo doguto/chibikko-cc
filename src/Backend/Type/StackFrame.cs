@@ -32,9 +32,9 @@ public class StackFrame
     public int GetStackOffset(Operand owner) =>
         Layout().Offsets.TryGetValue(owner, out var offset)
             ? offset
-            : throw new InvalidOperationException($"not found in stack frame: {OwnerName(owner)}");
+            : throw new InvalidOperationException($"not found in stack frame: {GetOwnerName(owner)}");
 
-    static string OwnerName(Operand owner) => owner switch
+    static string GetOwnerName(Operand owner) => owner switch
     {
         Variable variable => variable.Name ?? "<temporary>",
         StackObject stackObject => stackObject.Name,
