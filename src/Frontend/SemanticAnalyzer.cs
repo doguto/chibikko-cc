@@ -223,10 +223,17 @@ public sealed class SemanticAnalyzer
     };
 
     // 配列型の式を先頭要素へのポインタに変換する
-    static Expression DecayArrayToPointer(Expression expression) =>
-        expression.Type is ArrayType array
-            ? new ImplicitCastExpression(CastKind.ArrayToPointerDecay, expression) { Type = PointerType.GetOrCreate(array.Element) }
-            : expression;
+    static Expression DecayArrayToPointer(Expression expression)
+    {
+        if (expression.Type is not ArrayType array)
+        {
+            return expression;
+        }
+        return new ImplicitCastExpression(CastKind.ArrayToPointerDecay, expression)
+        {
+            Type = PointerType.GetOrCreate(array.Element),
+        };
+    }
 
     static BuiltinType RequireArithmetic(Expression expression)
     {

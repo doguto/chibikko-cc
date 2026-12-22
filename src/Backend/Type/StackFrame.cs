@@ -29,10 +29,14 @@ public class StackFrame
 
     StackLayout? layout;
 
-    public int GetStackOffset(Operand owner) =>
-        Layout().Offsets.TryGetValue(owner, out var offset)
-            ? offset
-            : throw new InvalidOperationException($"not found in stack frame: {GetOwnerName(owner)}");
+    public int GetStackOffset(Operand owner)
+    {
+        if (!Layout().Offsets.TryGetValue(owner, out var offset))
+        {
+            throw new InvalidOperationException($"not found in stack frame: {GetOwnerName(owner)}");
+        }
+        return offset;
+    }
 
     static string GetOwnerName(Operand owner) => owner switch
     {

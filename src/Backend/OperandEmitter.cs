@@ -60,10 +60,14 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
         code.AppendNewIndentedLine($"{type.GetMemoryInstruction("mov")} {type.GetMemoryRegisterName(source)}, {address}");
     }
 
-    public Register? GetAssignedRegister(Variable variable) =>
-        context.Allocation.GetLocation(variable) is InRegister { Register: var register }
-            ? register
-            : null;
+    public Register? GetAssignedRegister(Variable variable)
+    {
+        if (context.Allocation.GetLocation(variable) is InRegister { Register: var register })
+        {
+            return register;
+        }
+        return null;
+    }
 
     public bool IsIn(Operand operand, Register register) =>
         operand is Variable variable && GetAssignedRegister(variable) == register;
