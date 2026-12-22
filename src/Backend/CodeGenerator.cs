@@ -319,7 +319,7 @@ public sealed class CodeGenerator
         for (var i = 0; i < parameters.Count; i++)
         {
             if (i < registers.Count) operands.Store(registers[i], parameters[i]);
-            else if (operands.GetAssignedRegister(parameters[i]) is { } register) operands.LoadFromStack(parameters[i], register);
+            else if (operands.GetAssignedRegister(parameters[i]) is { } register) operands.LoadVariableFromStack(parameters[i], register);
         }
     }
 }

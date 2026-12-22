@@ -22,7 +22,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
                 code.AppendNewIndentedLine($"movq ${constant.Value}, {register.ToName()}");
                 break;
             case Variable variable:
-                LoadFromStack(variable, register);
+                LoadVariableFromStack(variable, register);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported Operand: {operand.GetType().Name}");
@@ -31,11 +31,11 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
 
     // bp から offset 分ずらしたアドレスの内容をレジスタにコピーする
     // 4 byte 未満は 32bit に符号拡張して読み込む
-    public void LoadFromStack(Variable variable, Register register) =>
-        LoadFromMemory($"{context.GetStackOffset(variable)}({Register.rbp.ToName()})", variable.Type, register);
+    public void LoadVariableFromStack(Variable variable, Register register) =>
+        LoadFromAddress($"{context.GetStackOffset(variable)}({Register.rbp.ToName()})", variable.Type, register);
 
     // address の内容を type の幅で読み込む。4 byte 未満は 32bit に符号拡張する
-    public void LoadFromMemory(string address, IrType type, Register register)
+    public void LoadFromAddress(string address, IrType type, Register register)
     {
         var suffix = type.GetAssemblySuffix();
         var instruction = suffix is 'q' or 'l' ? $"mov{suffix}" : $"movs{suffix}l";
@@ -50,14 +50,14 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
             if (source != target) code.AppendNewIndentedLine($"movq {source.ToName()}, {target.ToName()}");
             return;
         }
-        StoreToStack(source, destination);
+        StoreVariableToStack(source, destination);
     }
 
-    public void StoreToStack(Register source, Variable destination) =>
-        StoreToMemory(source, destination.Type, $"{context.GetStackOffset(destination)}({Register.rbp.ToName()})");
+    public void StoreVariableToStack(Register source, Variable destination) =>
+        StoreToAddress(source, destination.Type, $"{context.GetStackOffset(destination)}({Register.rbp.ToName()})");
 
     // レジスタの下位 type の幅を address に書き込む
-    public void StoreToMemory(Register source, IrType type, string address)
+    public void StoreToAddress(Register source, IrType type, string address)
     {
         code.AppendNewIndentedLine($"mov{type.GetAssemblySuffix()} {source.ToSized(type.GetWidth()).ToName()}, {address}");
     }
