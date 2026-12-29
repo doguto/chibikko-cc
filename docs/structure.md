@@ -20,7 +20,7 @@ chibikko-cc/
 │   │   └── Ir/
 │   │       ├── Ir.cs               # 関数の一覧(function_table)
 │   │       ├── IrFunction.cs       # 関数(シグネチャ・variable_table・body)
-│   │       ├── Quadruple.cs        # 四つ組(ope, dst, src1, src2)
+│   │       ├── Quadruple.cs        # 四つ組(operation, destination, source1, source2)
 │   │       ├── Operand.cs          # オペランド(変数・定数・ラベル・関数)
 │   │       ├── OperationType.cs    # 演算子
 │   │       ├── IrType.cs           # IR の値の型
@@ -85,6 +85,7 @@ Program → Compiler(Interface)
 - 解析は 1 パスなので、関数は呼び出しより前に定義する必要がある(C と同じ)。再帰呼び出しは本体を読む前にシグネチャを登録して許す。
 - 暗黙の型変換は SemanticAnalyzer が `ImplicitCastExpression` として AST に挿入し(Clang の `ImplicitCastExpr`)、IrGenerator が `signextend` `truncate` `inttofloat` などの変換命令に変換する(定数は畳み込む)。Backend は暗黙変換を扱わない。
 - IR は講義資料の四つ組(3 番地コード)とする。形式は `(operation, destination, source1, source2)` で、関数ごとに `variable_table`(ローカル変数)と `body`(四つ組の列)を持つ。値は型付き(`i1` `i8` `i16` `i32` `i64` `f32` `f64`)とする。
+- 配列は `Variable` ではなく `StackObject`(関数ごとの `stack_objects`)としてスタック上に確保する。中身には `GetStackObjectAddress` で得たアドレスに対する `Load` / `Store` でアクセスし、`StackObject` は生存解析・レジスタ割り当ての対象にならない。
 - 制御構造は `label` / `jf` / `jmp` で表す。関数呼び出しは `(call, dst, f)` とし、引数は四つ組の `Arguments` に持たせる。基本ブロックは最適化の段階で `label` / `jf` / `jmp` を境に分割して作る。
 - 最初はローカル変数をスタックスロットとして扱う。SSA 化は必要になった時点で Pass として追加する。
 

@@ -35,4 +35,27 @@ public class CodeGeneratorTests
 
         Assert.Contains("leaq -12(%rbp), %r10", lines);
     }
+
+    [Theory]
+    [InlineData(IrType.I8, "movb $5, (%r10)", "movsbl (%r10), %r10d")]
+    [InlineData(IrType.I32, "movl $5, (%r10)", "movl (%r10), %r10d")]
+    [InlineData(IrType.I64, "movq $5, (%r10)", "movq (%r10), %r10")]
+    public void StoreAndLoad_UseWidthOfValue(IrType type, string expectedStore, string expectedLoad)
+    {
+        var stackObject = new StackObject(8, 8, "a");
+        var address = new Variable(IrType.I64);
+        var loaded = new Variable(type);
+
+        var lines = Emit(
+            [stackObject],
+            [
+                new Quadruple { OperationType = OperationType.GetStackObjectAddress, Destination = address, Source1 = stackObject },
+                new Quadruple { OperationType = OperationType.Store, Source1 = address, Source2 = new IntegerConstant(type, 5) },
+                new Quadruple { OperationType = OperationType.Load, Destination = loaded, Source1 = address },
+            ],
+            loaded);
+
+        Assert.Contains(expectedStore, lines);
+        Assert.Contains(expectedLoad, lines);
+    }
 }

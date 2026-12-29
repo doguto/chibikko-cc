@@ -105,6 +105,12 @@ public sealed class CodeGenerator
                 case OperationType.GetStackObjectAddress:
                     GenerateStackObjectAddress(quadruple);
                     break;
+                case OperationType.Load:
+                    GenerateLoad(quadruple);
+                    break;
+                case OperationType.Store:
+                    GenerateStore(quadruple);
+                    break;
 
                 default:
                     throw new UnreachableException($"Unknown operation type: {quadruple.OperationType}");
@@ -230,6 +236,44 @@ public sealed class CodeGenerator
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
         code.AppendNewIndentedLine($"leaq {context.GetStackOffset(quadruple.Source1!)}({Register.rbp.ToName()}), {target.ToName()}");
         if (target == Register.rax) operands.Store(Register.rax, destination);
+    }
+
+    // (pointer) から destination の型の幅で読み込む
+    void GenerateLoad(Quadruple quadruple)
+    {
+        var destination = (quadruple.Destination as Variable)!;
+        var pointer = GetPointerRegister(quadruple.Source1!);
+        var target = operands.GetAssignedRegister(destination) ?? Register.rax;
+        operands.LoadFromAddress($"({pointer.ToName()})", destination.Type, target);
+        if (target == Register.rax) operands.Store(Register.rax, destination);
+    }
+
+    // 値は即値かレジスタから書き込む
+    // mov はメモリ間で転送できないため、スタック上の値は rcx を経由する
+    void GenerateStore(Quadruple quadruple)
+    {
+        var pointer = GetPointerRegister(quadruple.Source1!);
+        var value = quadruple.Source2!;
+        var type = OperandEmitter.GetIrType(value);
+        if (value is IntegerConstant { Value: >= int.MinValue and <= int.MaxValue } constant)
+        {
+            code.AppendNewIndentedLine($"{type.GetMemoryInstruction("mov")} ${constant.Value}, ({pointer.ToName()})");
+            return;
+        }
+
+        var source = value is Variable variable && operands.GetAssignedRegister(variable) is { } register
+            ? register
+            : Register.rcx;
+        if (source == Register.rcx) operands.Load(value, Register.rcx);
+        operands.StoreToAddress(source, type, $"({pointer.ToName()})");
+    }
+
+    // ポインタがレジスタ上になければ rax に読み込む
+    Register GetPointerRegister(Operand pointer)
+    {
+        if (pointer is Variable variable && operands.GetAssignedRegister(variable) is { } register) return register;
+        operands.Load(pointer, Register.rax);
+        return Register.rax;
     }
 
     // 次のブロックへのジャンプは省略する

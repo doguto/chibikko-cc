@@ -24,6 +24,8 @@ public enum OperationType
     Call,
 
     GetStackObjectAddress, // (GetStackObjectAddress, destination:I64, stackObject, _) StackObject の先頭アドレス
+    Load,               // (Load, destination, pointer, _) destination = *pointer (幅は destination の型)
+    Store,              // (Store, _, pointer, value) *pointer = value (幅は value の型)
 }
 
 public static class OperationTypeExtension

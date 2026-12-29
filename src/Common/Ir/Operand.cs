@@ -30,7 +30,7 @@ public class FunctionRef(IrFunction function) : Operand
 }
 
 // スタック上に確保するメモリ領域 (LLVM IR の alloca に相当)。配列など、Variable に収まらない値を置く
-// 現れるのは GetStackObjectAddress の Source1 のみ
+// 現れるのは GetStackObjectAddress の Source1 のみで、中身へのアクセスは Load / Store を経由する
 // Variable ではないため、生存解析・レジスタ割り当ての対象にならない
 public sealed class StackObject(int size, int alignment, string name) : Operand
 {

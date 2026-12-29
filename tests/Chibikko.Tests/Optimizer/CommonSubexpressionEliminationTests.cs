@@ -121,4 +121,28 @@ public class CommonSubexpressionEliminationTests
             [OperationType.GetStackObjectAddress, OperationType.Assign, OperationType.GetStackObjectAddress],
             block.Instructions.Select(q => q.OperationType));
     }
+
+    [Fact]
+    public void Load_IsNotSharedAcrossStore()
+    {
+        var address = CreateStackObjectAddress(new StackObject(4, 4, "a"));
+        Quadruple Load() => new()
+        {
+            OperationType = OperationType.Load,
+            Destination = new Variable(IrType.I32),
+            Source1 = address.Destination,
+        };
+        Quadruple Store(long value) => new()
+        {
+            OperationType = OperationType.Store,
+            Source1 = address.Destination,
+            Source2 = new IntegerConstant(IrType.I32, value),
+        };
+
+        var block = Optimize([address, Store(1), Load(), Store(2), Load()]);
+
+        Assert.Equal(
+            [OperationType.GetStackObjectAddress, OperationType.Store, OperationType.Load, OperationType.Store, OperationType.Load],
+            block.Instructions.Select(q => q.OperationType));
+    }
 }
