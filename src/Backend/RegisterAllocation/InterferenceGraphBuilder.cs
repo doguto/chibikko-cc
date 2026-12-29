@@ -10,7 +10,7 @@ public sealed class InterferenceGraphBuilder
         var liveness = LivenessAnalysis.Analyze(function);
 
         // 引数はプロローグで一斉に書き込まれるため、入口で生存する変数と互いに干渉させる
-        HashSet<Variable> entry = new(liveness.In(function.Blocks[0]), ReferenceEqualityComparer.Instance);
+        HashSet<ValueObject> entry = new(liveness.In(function.Blocks[0]), ReferenceEqualityComparer.Instance);
         entry.UnionWith(function.Parameters);
         foreach (var left in entry)
         {
@@ -24,7 +24,7 @@ public sealed class InterferenceGraphBuilder
         foreach (var block in function.Blocks)
         {
             // Call は Param で積んだ変数を Call 時点の置き場所から読むため、Param から Call まで生存させる
-            List<Variable> arguments = [];
+            List<ValueObject> arguments = [];
             foreach (var quadruple in block.Instructions)
             {
                 // Spill のコスト見積もりのために、使用回数を記録する
@@ -60,7 +60,7 @@ public sealed class InterferenceGraphBuilder
                             or OperationType.Subtract
                             or OperationType.Multiply
                             or OperationType.Negate
-                        && quadruple.Source1 is Variable source)
+                        && quadruple.Source1 is ValueObject source)
                     {
                         graph.AddPartner(def, source);
                     }

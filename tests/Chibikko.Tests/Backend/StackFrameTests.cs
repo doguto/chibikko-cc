@@ -7,12 +7,12 @@ namespace Chibikko.Tests.Backend;
 public class StackFrameTests
 {
     [Fact]
-    public void StackObject_IsAlignedAndDoesNotOverlap()
+    public void ReferenceObject_IsAlignedAndDoesNotOverlap()
     {
         var function = new IrFunction("main", null);
-        var characters = new StackObject(3, 1, "characters");
-        var integers = new StackObject(12, 4, "integers");
-        function.StackObjects.AddRange([characters, integers]);
+        var characters = new ReferenceObject(3, 1, "characters");
+        var integers = new ReferenceObject(12, 4, "integers");
+        function.ReferenceObjects.AddRange([characters, integers]);
         var block = new BasicBlock("entry");
         block.SetTerminator(new Return(null));
         function.Blocks.Add(block);

@@ -20,9 +20,9 @@ public class CommonSubexpressionEliminationTests
         block.Instructions.Count(q => q.OperationType == operationType);
 
     static Quadruple AssignTo(BasicBlock block, string name) =>
-        block.Instructions.Last(q => q.Destination is Variable { Name: var n } && n == name);
+        block.Instructions.Last(q => q.Destination is ValueObject { Name: var n } && n == name);
 
-    static Quadruple Definition(BasicBlock block, Variable variable) =>
+    static Quadruple Definition(BasicBlock block, ValueObject variable) =>
         block.Instructions.Single(q => ReferenceEquals(q.Destination, variable));
 
     [Fact]
@@ -33,8 +33,8 @@ public class CommonSubexpressionEliminationTests
         Assert.Equal(1, Count(block, OperationType.Subtract));
         Assert.Equal(2, Count(block, OperationType.Add));
 
-        var copy = (Variable)AssignTo(block, "d").Source1!;
-        var source = (Variable)Definition(block, copy).Source1!;
+        var copy = (ValueObject)AssignTo(block, "d").Source1!;
+        var source = (ValueObject)Definition(block, copy).Source1!;
         var subtract = block.Instructions.Single(q => q.OperationType == OperationType.Subtract);
         Assert.Same(subtract.Destination, source);
     }
@@ -102,34 +102,34 @@ public class CommonSubexpressionEliminationTests
         return block;
     }
 
-    static Quadruple CreateStackObjectAddress(StackObject stackObject) => new()
+    static Quadruple CreateReferenceObjectAddress(ReferenceObject referenceObject) => new()
     {
-        OperationType = OperationType.GetStackObjectAddress,
-        Destination = new Variable(IrType.I64),
-        Source1 = stackObject,
+        OperationType = OperationType.GetReferencedAddress,
+        Destination = new ValueObject(IrType.I64),
+        Source1 = referenceObject,
     };
 
     [Fact]
-    public void GetStackObjectAddress_IsSharedPerStackObject()
+    public void GetReferencedAddress_IsSharedPerReferenceObject()
     {
-        var a = new StackObject(12, 4, "a");
-        var b = new StackObject(12, 4, "b");
+        var a = new ReferenceObject(12, 4, "a");
+        var b = new ReferenceObject(12, 4, "b");
 
-        var block = Optimize([CreateStackObjectAddress(a), CreateStackObjectAddress(a), CreateStackObjectAddress(b)]);
+        var block = Optimize([CreateReferenceObjectAddress(a), CreateReferenceObjectAddress(a), CreateReferenceObjectAddress(b)]);
 
         Assert.Equal(
-            [OperationType.GetStackObjectAddress, OperationType.Assign, OperationType.GetStackObjectAddress],
+            [OperationType.GetReferencedAddress, OperationType.Assign, OperationType.GetReferencedAddress],
             block.Instructions.Select(q => q.OperationType));
     }
 
     [Fact]
     public void Load_IsNotSharedAcrossStore()
     {
-        var address = CreateStackObjectAddress(new StackObject(4, 4, "a"));
+        var address = CreateReferenceObjectAddress(new ReferenceObject(4, 4, "a"));
         Quadruple Load() => new()
         {
             OperationType = OperationType.Load,
-            Destination = new Variable(IrType.I32),
+            Destination = new ValueObject(IrType.I32),
             Source1 = address.Destination,
         };
         Quadruple Store(long value) => new()
@@ -142,7 +142,7 @@ public class CommonSubexpressionEliminationTests
         var block = Optimize([address, Store(1), Load(), Store(2), Load()]);
 
         Assert.Equal(
-            [OperationType.GetStackObjectAddress, OperationType.Store, OperationType.Load, OperationType.Store, OperationType.Load],
+            [OperationType.GetReferencedAddress, OperationType.Store, OperationType.Load, OperationType.Store, OperationType.Load],
             block.Instructions.Select(q => q.OperationType));
     }
 }

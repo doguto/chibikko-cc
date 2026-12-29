@@ -25,7 +25,7 @@ public enum OperationType
 
     SignExtend,         // (SignExtend, destination:I64, source, _) 添字を I64 に符号拡張する
 
-    GetStackObjectAddress, // (GetStackObjectAddress, destination:I64, stackObject, _) StackObject の先頭アドレス
+    GetReferencedAddress, // (GetReferencedAddress, destination:I64, referenceObject, _) ReferenceObject の先頭アドレス
     Load,               // (Load, destination, pointer, _) destination = *pointer (幅は destination の型)
     Store,              // (Store, _, pointer, value) *pointer = value (幅は value の型)
 }

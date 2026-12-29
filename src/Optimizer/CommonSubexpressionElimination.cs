@@ -28,11 +28,11 @@ public sealed class CommonSubexpressionElimination : IOptimizationPass
         // Load は間に Store があると同じアドレスでも値が変わるため、共通化しない
         if (quadruple.OperationType is OperationType.Call or OperationType.Load)
         {
-            if (quadruple.Destination is Variable result) dag.Define(result, dag.Opaque(quadruple));
+            if (quadruple.Destination is ValueObject result) dag.Define(result, dag.Opaque(quadruple));
             return quadruple;
         }
 
-        var destination = (Variable)quadruple.Destination!;
+        var destination = (ValueObject)quadruple.Destination!;
         if (quadruple.OperationType is OperationType.Assign)
         {
             dag.Define(destination, dag.GetOrCreateNode(quadruple.Source1!));

@@ -4,38 +4,38 @@ namespace Chibikko.Backend.RegisterAllocation;
 
 public sealed class InterferenceGraph
 {
-    readonly Dictionary<Variable, HashSet<Variable>> neighbors = new(ReferenceEqualityComparer.Instance);
-    readonly Dictionary<Variable, List<Variable>> partners = new(ReferenceEqualityComparer.Instance);
-    readonly Dictionary<Variable, int> accessCounts = new(ReferenceEqualityComparer.Instance);
-    readonly HashSet<Variable> liveAcrossCall = new(ReferenceEqualityComparer.Instance);
-    readonly Dictionary<Variable, int> colors = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<ValueObject, HashSet<ValueObject>> neighbors = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<ValueObject, List<ValueObject>> partners = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<ValueObject, int> accessCounts = new(ReferenceEqualityComparer.Instance);
+    readonly HashSet<ValueObject> liveAcrossCall = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<ValueObject, int> colors = new(ReferenceEqualityComparer.Instance);
 
-    public IEnumerable<Variable> Variables => neighbors.Keys;
+    public IEnumerable<ValueObject> Variables => neighbors.Keys;
 
     public int Count => neighbors.Count;
 
-    public IReadOnlySet<Variable> Neighbors(Variable variable) => neighbors[variable];
+    public IReadOnlySet<ValueObject> Neighbors(ValueObject variable) => neighbors[variable];
 
-    public IReadOnlyList<Variable> Partners(Variable variable) => partners[variable];
+    public IReadOnlyList<ValueObject> Partners(ValueObject variable) => partners[variable];
 
-    public int AccessCount(Variable variable) => accessCounts[variable];
+    public int AccessCount(ValueObject variable) => accessCounts[variable];
 
-    public bool IsLiveAcrossCall(Variable variable) => liveAcrossCall.Contains(variable);
+    public bool IsLiveAcrossCall(ValueObject variable) => liveAcrossCall.Contains(variable);
 
     public bool TryGetColor(
-        Variable variable,
+        ValueObject variable,
         out int color
     ) => colors.TryGetValue(variable, out color);
 
     public void Paint(
-        Variable variable,
+        ValueObject variable,
         int color
     )
     {
         colors[variable] = color;
     }
 
-    public void AddNode(Variable variable)
+    public void AddNode(ValueObject variable)
     {
         if (neighbors.ContainsKey(variable)) return;
         neighbors[variable] = new(ReferenceEqualityComparer.Instance);
@@ -44,8 +44,8 @@ public sealed class InterferenceGraph
     }
 
     public void AddEdge(
-        Variable left,
-        Variable right
+        ValueObject left,
+        ValueObject right
     )
     {
         if (left == right) return;
@@ -56,8 +56,8 @@ public sealed class InterferenceGraph
     }
 
     public void AddPartner(
-        Variable destination,
-        Variable source
+        ValueObject destination,
+        ValueObject source
     )
     {
         AddNode(destination);
@@ -66,13 +66,13 @@ public sealed class InterferenceGraph
         partners[source].Add(destination);
     }
 
-    public void CountAccess(Variable variable)
+    public void CountAccess(ValueObject variable)
     {
         AddNode(variable);
         accessCounts[variable]++;
     }
 
-    public void MarkLiveAcrossCall(Variable variable)
+    public void MarkLiveAcrossCall(ValueObject variable)
     {
         AddNode(variable);
         liveAcrossCall.Add(variable);

@@ -9,9 +9,9 @@ public sealed class InterferenceGraphColorer
         int colorCount
     )
     {
-        Dictionary<Variable, int> degrees = new(ReferenceEqualityComparer.Instance);
-        HashSet<Variable> simplifyWorklist = new(ReferenceEqualityComparer.Instance);
-        HashSet<Variable> spillWorklist = new(ReferenceEqualityComparer.Instance);
+        Dictionary<ValueObject, int> degrees = new(ReferenceEqualityComparer.Instance);
+        HashSet<ValueObject> simplifyWorklist = new(ReferenceEqualityComparer.Instance);
+        HashSet<ValueObject> spillWorklist = new(ReferenceEqualityComparer.Instance);
 
         foreach (var variable in graph.Variables)
         {
@@ -27,13 +27,13 @@ public sealed class InterferenceGraphColorer
             }
         }
 
-        HashSet<Variable> removed = new(ReferenceEqualityComparer.Instance);
-        Stack<Variable> selectStack = new();
+        HashSet<ValueObject> removed = new(ReferenceEqualityComparer.Instance);
+        Stack<ValueObject> selectStack = new();
 
         // 外せる変数から順にグラフから外してスタックに積み、外せなければ Spill 候補を外す
         while (simplifyWorklist.Count > 0 || spillWorklist.Count > 0)
         {
-            Variable node;
+            ValueObject node;
             if (simplifyWorklist.Count > 0)
             {
                 node = simplifyWorklist.First();

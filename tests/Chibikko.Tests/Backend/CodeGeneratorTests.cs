@@ -6,11 +6,11 @@ namespace Chibikko.Tests.Backend;
 public class CodeGeneratorTests
 {
     // 命令列を 1 ブロックの関数にして、アセンブリの各行を返す
-    static List<string> Emit(List<StackObject> stackObjects, List<Quadruple> instructions, Operand? returnValue = null)
+    static List<string> Emit(List<ReferenceObject> referenceObjects, List<Quadruple> instructions, Operand? returnValue = null)
     {
         var function = new IrFunction("main", null);
-        function.StackObjects.AddRange(stackObjects);
-        function.Locals.AddRange(instructions.Select(q => q.DefinedVariable).OfType<Variable>().Distinct());
+        function.ReferenceObjects.AddRange(referenceObjects);
+        function.Locals.AddRange(instructions.Select(q => q.DefinedVariable).OfType<ValueObject>().Distinct());
 
         var block = new BasicBlock("entry");
         block.Instructions.AddRange(instructions);
@@ -23,14 +23,14 @@ public class CodeGeneratorTests
     }
 
     [Fact]
-    public void GetStackObjectAddress_EmitsLeaq()
+    public void GetReferencedAddress_EmitsLeaq()
     {
-        var stackObject = new StackObject(12, 4, "a");
-        var address = new Variable(IrType.I64);
+        var referenceObject = new ReferenceObject(12, 4, "a");
+        var address = new ValueObject(IrType.I64);
 
         var lines = Emit(
-            [stackObject],
-            [new Quadruple { OperationType = OperationType.GetStackObjectAddress, Destination = address, Source1 = stackObject }],
+            [referenceObject],
+            [new Quadruple { OperationType = OperationType.GetReferencedAddress, Destination = address, Source1 = referenceObject }],
             address);
 
         Assert.Contains("leaq -12(%rbp), %r10", lines);
@@ -42,14 +42,14 @@ public class CodeGeneratorTests
     [InlineData(IrType.I64, "movq $5, (%r10)", "movq (%r10), %r10")]
     public void StoreAndLoad_UseWidthOfValue(IrType type, string expectedStore, string expectedLoad)
     {
-        var stackObject = new StackObject(8, 8, "a");
-        var address = new Variable(IrType.I64);
-        var loaded = new Variable(type);
+        var referenceObject = new ReferenceObject(8, 8, "a");
+        var address = new ValueObject(IrType.I64);
+        var loaded = new ValueObject(type);
 
         var lines = Emit(
-            [stackObject],
+            [referenceObject],
             [
-                new Quadruple { OperationType = OperationType.GetStackObjectAddress, Destination = address, Source1 = stackObject },
+                new Quadruple { OperationType = OperationType.GetReferencedAddress, Destination = address, Source1 = referenceObject },
                 new Quadruple { OperationType = OperationType.Store, Source1 = address, Source2 = new IntegerConstant(type, 5) },
                 new Quadruple { OperationType = OperationType.Load, Destination = loaded, Source1 = address },
             ],
@@ -62,8 +62,8 @@ public class CodeGeneratorTests
     [Fact]
     public void SignExtend_EmitsMovslq()
     {
-        var index = new Variable(IrType.I32);
-        var extended = new Variable(IrType.I64);
+        var index = new ValueObject(IrType.I32);
+        var extended = new ValueObject(IrType.I64);
 
         var lines = Emit(
             [],

@@ -1,35 +1,35 @@
 namespace Chibikko.Common.Ir;
 
 public sealed class Liveness(
-    Dictionary<BasicBlock, HashSet<Variable>> liveIn,
-    Dictionary<BasicBlock, HashSet<Variable>> liveOut,
-    Dictionary<Quadruple, HashSet<Variable>> instructionLiveOut
+    Dictionary<BasicBlock, HashSet<ValueObject>> liveIn,
+    Dictionary<BasicBlock, HashSet<ValueObject>> liveOut,
+    Dictionary<Quadruple, HashSet<ValueObject>> instructionLiveOut
 )
 {
-    public IReadOnlySet<Variable> In(BasicBlock block) => liveIn[block];
+    public IReadOnlySet<ValueObject> In(BasicBlock block) => liveIn[block];
 
-    public IReadOnlySet<Variable> Out(BasicBlock block) => liveOut[block];
+    public IReadOnlySet<ValueObject> Out(BasicBlock block) => liveOut[block];
 
-    public IReadOnlySet<Variable> Out(Quadruple quadruple) => instructionLiveOut[quadruple];
+    public IReadOnlySet<ValueObject> Out(Quadruple quadruple) => instructionLiveOut[quadruple];
 }
 
 public static class LivenessAnalysis
 {
     public static Liveness Analyze(IrFunction function)
     {
-        Dictionary<BasicBlock, HashSet<Variable>> uses = new(ReferenceEqualityComparer.Instance);
-        Dictionary<BasicBlock, HashSet<Variable>> defs = new(ReferenceEqualityComparer.Instance);
+        Dictionary<BasicBlock, HashSet<ValueObject>> uses = new(ReferenceEqualityComparer.Instance);
+        Dictionary<BasicBlock, HashSet<ValueObject>> defs = new(ReferenceEqualityComparer.Instance);
 
-        Dictionary<BasicBlock, HashSet<Variable>> liveIn = new(ReferenceEqualityComparer.Instance);
-        Dictionary<BasicBlock, HashSet<Variable>> liveOut = new(ReferenceEqualityComparer.Instance);
+        Dictionary<BasicBlock, HashSet<ValueObject>> liveIn = new(ReferenceEqualityComparer.Instance);
+        Dictionary<BasicBlock, HashSet<ValueObject>> liveOut = new(ReferenceEqualityComparer.Instance);
 
         foreach (var block in function.Blocks)
         {
             // この基本ブロックの外で定義して、この基本ブロック内で使用される変数
-            HashSet<Variable> use = new(ReferenceEqualityComparer.Instance);
+            HashSet<ValueObject> use = new(ReferenceEqualityComparer.Instance);
 
             // この基本ブロック内で定義される変数
-            HashSet<Variable> def = new(ReferenceEqualityComparer.Instance);
+            HashSet<ValueObject> def = new(ReferenceEqualityComparer.Instance);
 
             foreach (var quadruple in block.Instructions)
             {
@@ -57,7 +57,7 @@ public static class LivenessAnalysis
                 var block = function.Blocks[i];
                 foreach (var successor in block.Successors) liveOut[block].UnionWith(liveIn[successor]);
 
-                HashSet<Variable> newIn = new(liveOut[block], ReferenceEqualityComparer.Instance);
+                HashSet<ValueObject> newIn = new(liveOut[block], ReferenceEqualityComparer.Instance);
                 newIn.ExceptWith(defs[block]); // 基本ブロック内で定義され直すので、生存から省く
                 newIn.UnionWith(uses[block]);  // uses の変数は外から入ってくる必要がある
 
@@ -67,10 +67,10 @@ public static class LivenessAnalysis
             }
         } while (changed);
 
-        Dictionary<Quadruple, HashSet<Variable>> instructionLiveOut = new(ReferenceEqualityComparer.Instance);
+        Dictionary<Quadruple, HashSet<ValueObject>> instructionLiveOut = new(ReferenceEqualityComparer.Instance);
         foreach (var block in function.Blocks)
         {
-            HashSet<Variable> live = new(liveOut[block], ReferenceEqualityComparer.Instance);
+            HashSet<ValueObject> live = new(liveOut[block], ReferenceEqualityComparer.Instance);
             live.UnionWith(block.Terminator?.Uses ?? []);
             for (var i = block.Instructions.Count - 1; i >= 0; i--)
             {

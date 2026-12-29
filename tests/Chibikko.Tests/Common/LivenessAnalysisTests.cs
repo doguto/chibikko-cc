@@ -11,7 +11,7 @@ public class LivenessAnalysisTests
         return (function, LivenessAnalysis.Analyze(function));
     }
 
-    static Variable Named(IrFunction function, string name) =>
+    static ValueObject Named(IrFunction function, string name) =>
         function.Parameters.Concat(function.Locals).Single(v => v.Name == name);
 
     [Fact]
@@ -55,7 +55,7 @@ public class LivenessAnalysisTests
         var entry = function.Blocks[0];
         var add = entry.Instructions.Single(q => q.OperationType == OperationType.Add);
         var a = Named(function, "a");
-        var t = (Variable)add.Destination!;
+        var t = (ValueObject)add.Destination!;
 
         Assert.DoesNotContain(a, liveness.Out(add));
         Assert.Contains(t, liveness.Out(add));
@@ -72,10 +72,10 @@ public class LivenessAnalysisTests
     [Fact]
     public void StoreOperands_AreLiveUntilStore()
     {
-        var address = new Variable(IrType.I64);
-        var value = new Variable(IrType.I32);
-        var stackObject = new StackObject(4, 4, "a");
-        var getAddress = new Quadruple { OperationType = OperationType.GetStackObjectAddress, Destination = address, Source1 = stackObject };
+        var address = new ValueObject(IrType.I64);
+        var value = new ValueObject(IrType.I32);
+        var referenceObject = new ReferenceObject(4, 4, "a");
+        var getAddress = new Quadruple { OperationType = OperationType.GetReferencedAddress, Destination = address, Source1 = referenceObject };
         var assign = new Quadruple { OperationType = OperationType.Assign, Destination = value, Source1 = new IntegerConstant(IrType.I32, 1) };
         var store = new Quadruple { OperationType = OperationType.Store, Source1 = address, Source2 = value };
 
@@ -86,7 +86,7 @@ public class LivenessAnalysisTests
         function.Blocks.Add(block);
         var liveness = LivenessAnalysis.Analyze(function);
 
-        Assert.Equal(new HashSet<Variable> { address, value }, liveness.Out(assign));
+        Assert.Equal(new HashSet<ValueObject> { address, value }, liveness.Out(assign));
         Assert.Empty(liveness.Out(store));
     }
 }

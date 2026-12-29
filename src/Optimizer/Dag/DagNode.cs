@@ -7,9 +7,9 @@ public abstract class DagNode(int id)
     public int Id { get; } = id;
 }
 
-public sealed class VariableLeaf(int id, Variable variable) : DagNode(id)
+public sealed class VariableLeaf(int id, ValueObject variable) : DagNode(id)
 {
-    public Variable Variable { get; } = variable;
+    public ValueObject ValueObject { get; } = variable;
 }
 
 public sealed class ConstantLeaf(int id, Constant constant) : DagNode(id)
@@ -17,9 +17,9 @@ public sealed class ConstantLeaf(int id, Constant constant) : DagNode(id)
     public Constant Constant { get; } = constant;
 }
 
-public sealed class StackObjectLeaf(int id, StackObject stackObject) : DagNode(id)
+public sealed class ReferenceObjectLeaf(int id, ReferenceObject referenceObject) : DagNode(id)
 {
-    public StackObject StackObject { get; } = stackObject;
+    public ReferenceObject ReferenceObject { get; } = referenceObject;
 }
 
 public sealed class InteriorNode(

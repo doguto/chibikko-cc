@@ -106,8 +106,8 @@ public sealed class CodeGenerator
                     GenerateSignExtend(quadruple);
                     break;
 
-                case OperationType.GetStackObjectAddress:
-                    GenerateStackObjectAddress(quadruple);
+                case OperationType.GetReferencedAddress:
+                    GenerateReferencedAddress(quadruple);
                     break;
                 case OperationType.Load:
                     GenerateLoad(quadruple);
@@ -142,13 +142,13 @@ public sealed class CodeGenerator
     // Destination か Source1 がレジスタ上の Temp ならレジスタ間で直接転送し、それ以外は rax を経由する
     void GenerateAssign(Quadruple quadruple)
     {
-        var destination = (quadruple.Destination as Variable)!;
+        var destination = (quadruple.Destination as ValueObject)!;
         if (operands.GetAssignedRegister(destination) is { } target)
         {
             operands.Load(quadruple.Source1!, target);
             return;
         }
-        if (quadruple.Source1 is Variable source && operands.GetAssignedRegister(source) is { } sourceRegister)
+        if (quadruple.Source1 is ValueObject source && operands.GetAssignedRegister(source) is { } sourceRegister)
         {
             operands.Store(sourceRegister, destination);
             return;
@@ -168,7 +168,7 @@ public sealed class CodeGenerator
     // Source2 が演算先と同じレジスタにある場合は rax で演算する
     void GenerateArithmetic(Quadruple quadruple, string instruction)
     {
-        var destination = (quadruple.Destination as Variable)!;
+        var destination = (quadruple.Destination as ValueObject)!;
         var target = operands.GetAssignedRegister(destination) is { } register && !operands.IsIn(quadruple.Source2!, register)
             ? register
             : Register.rax;
@@ -182,9 +182,9 @@ public sealed class CodeGenerator
     // 商 (rax) を Destination に書き戻す
     void GenerateDivide(Quadruple quadruple)
     {
-        var destination = (quadruple.Destination as Variable)!;
+        var destination = (quadruple.Destination as ValueObject)!;
         operands.Load(quadruple.Source1!, Register.rax);
-        var divisor = quadruple.Source2 is Variable variable && operands.GetAssignedRegister(variable) is { } register
+        var divisor = quadruple.Source2 is ValueObject variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rcx;
         if (divisor == Register.rcx) operands.Load(quadruple.Source2!, Register.rcx);
@@ -195,7 +195,7 @@ public sealed class CodeGenerator
 
     void GenerateNegate(Quadruple quadruple)
     {
-        var destination = (quadruple.Destination as Variable)!;
+        var destination = (quadruple.Destination as ValueObject)!;
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
 
         operands.Load(quadruple.Source1!, target);
@@ -218,8 +218,8 @@ public sealed class CodeGenerator
     // Source1 がレジスタ上にあればそのまま比較し、set* %al → movzbl で 0/1 を Destination に書き込む
     void GenerateComparison(Quadruple quadruple, string instruction)
     {
-        var destination = (quadruple.Destination as Variable)!;
-        var left = quadruple.Source1 is Variable variable && operands.GetAssignedRegister(variable) is { } register
+        var destination = (quadruple.Destination as ValueObject)!;
+        var left = quadruple.Source1 is ValueObject variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rax;
         if (left == Register.rax) operands.Load(quadruple.Source1!, Register.rax);
@@ -237,7 +237,7 @@ public sealed class CodeGenerator
     // 4 byte 未満の値もレジスタ上・読み込み後は 32bit に符号拡張されている
     void GenerateSignExtend(Quadruple quadruple)
     {
-        var destination = (quadruple.Destination as Variable)!;
+        var destination = (quadruple.Destination as ValueObject)!;
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
         operands.Load(quadruple.Source1!, target);
         code.AppendNewIndentedLine($"movslq {target.ToSized(4).ToName()}, {target.ToName()}");
@@ -245,18 +245,18 @@ public sealed class CodeGenerator
     }
 
     // leaq offset(%rbp), destination
-    void GenerateStackObjectAddress(Quadruple quadruple)
+    void GenerateReferencedAddress(Quadruple quadruple)
     {
-        var destination = (quadruple.Destination as Variable)!;
+        var destination = (quadruple.Destination as ValueObject)!;
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
-        code.AppendNewIndentedLine($"leaq {context.GetStackOffset(quadruple.Source1!)}({Register.rbp.ToName()}), {target.ToName()}");
+        code.AppendNewIndentedLine($"leaq {context.GetStackOffset((ReferenceObject)quadruple.Source1!)}({Register.rbp.ToName()}), {target.ToName()}");
         if (target == Register.rax) operands.Store(Register.rax, destination);
     }
 
     // (pointer) から destination の型の幅で読み込む
     void GenerateLoad(Quadruple quadruple)
     {
-        var destination = (quadruple.Destination as Variable)!;
+        var destination = (quadruple.Destination as ValueObject)!;
         var pointer = GetPointerRegister(quadruple.Source1!);
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
         operands.LoadFromAddress($"({pointer.ToName()})", destination.Type, target);
@@ -276,7 +276,7 @@ public sealed class CodeGenerator
             return;
         }
 
-        var source = value is Variable variable && operands.GetAssignedRegister(variable) is { } register
+        var source = value is ValueObject variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rcx;
         if (source == Register.rcx) operands.Load(value, Register.rcx);
@@ -286,7 +286,7 @@ public sealed class CodeGenerator
     // ポインタがレジスタ上になければ rax に読み込む
     Register GetPointerRegister(Operand pointer)
     {
-        if (pointer is Variable variable && operands.GetAssignedRegister(variable) is { } register) return register;
+        if (pointer is ValueObject variable && operands.GetAssignedRegister(variable) is { } register) return register;
         operands.Load(pointer, Register.rax);
         return Register.rax;
     }
@@ -301,7 +301,7 @@ public sealed class CodeGenerator
     // 0 なら je で Else へ、そうでなければ Then へ進む。Then が次のブロックなら jmp を省略する
     void GenerateBranch(Branch branch, BasicBlock? next)
     {
-        var condition = branch.Condition is Variable variable && operands.GetAssignedRegister(variable) is { } register
+        var condition = branch.Condition is ValueObject variable && operands.GetAssignedRegister(variable) is { } register
             ? register
             : Register.rax;
         if (condition == Register.rax) operands.Load(branch.Condition, Register.rax);
@@ -350,7 +350,7 @@ public sealed class CodeGenerator
         var cleanup = stackArguments.Count * 8 + padding;
         if (cleanup != 0) code.AppendNewIndentedLine($"addq ${cleanup}, {Register.rsp.ToName()}");
 
-        if (quadruple.Destination is Variable destination) operands.Store(Register.rax, destination);
+        if (quadruple.Destination is ValueObject destination) operands.Store(Register.rax, destination);
     }
 
     void GenerateReturn(Return @return)

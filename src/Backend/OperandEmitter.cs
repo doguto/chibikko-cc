@@ -10,7 +10,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     // 定数は即値、変数は rbp 相対で読み込む。レジスタは型の演算幅の下位ビットのみ有効とする
     public void Load(Operand operand, Register register)
     {
-        if (operand is Variable temp && GetAssignedRegister(temp) is { } source)
+        if (operand is ValueObject temp && GetAssignedRegister(temp) is { } source)
         {
             if (source != register) code.AppendNewIndentedLine($"movq {source.ToName()}, {register.ToName()}");
             return;
@@ -21,7 +21,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
             case IntegerConstant constant:
                 code.AppendNewIndentedLine($"movq ${constant.Value}, {register.ToName()}");
                 break;
-            case Variable variable:
+            case ValueObject variable:
                 LoadVariableFromStack(variable, register);
                 break;
             default:
@@ -31,7 +31,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
 
     // bp から offset 分ずらしたアドレスの内容をレジスタにコピーする
     // 4 byte 未満は 32bit に符号拡張して読み込む
-    public void LoadVariableFromStack(Variable variable, Register register) =>
+    public void LoadVariableFromStack(ValueObject variable, Register register) =>
         LoadFromAddress($"{context.GetStackOffset(variable)}({Register.rbp.ToName()})", variable.Type, register);
 
     // address の内容を type の幅で読み込む。4 byte 未満は 32bit に符号拡張する
@@ -41,7 +41,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     }
 
     // レジスタ上の変数には 64bit のまま転送し、それ以外は変数の幅に合わせて rbp 相対で書き込む
-    public void Store(Register source, Variable destination)
+    public void Store(Register source, ValueObject destination)
     {
         if (GetAssignedRegister(destination) is { } target)
         {
@@ -51,7 +51,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
         StoreVariableToStack(source, destination);
     }
 
-    public void StoreVariableToStack(Register source, Variable destination) =>
+    public void StoreVariableToStack(Register source, ValueObject destination) =>
         StoreToAddress(source, destination.Type, $"{context.GetStackOffset(destination)}({Register.rbp.ToName()})");
 
     // レジスタの下位 type の幅を address に書き込む
@@ -60,7 +60,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
         code.AppendNewIndentedLine($"{type.GetMemoryInstruction("mov")} {type.GetMemoryRegisterName(source)}, {address}");
     }
 
-    public Register? GetAssignedRegister(Variable variable)
+    public Register? GetAssignedRegister(ValueObject variable)
     {
         if (context.Allocation.GetLocation(variable) is InRegister { Register: var register })
         {
@@ -70,7 +70,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
     }
 
     public bool IsIn(Operand operand, Register register) =>
-        operand is Variable variable && GetAssignedRegister(variable) == register;
+        operand is ValueObject variable && GetAssignedRegister(variable) == register;
 
     public string SourceOperand(Operand operand)
     {
@@ -79,9 +79,9 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
         {
             case IntegerConstant constant when constant.Value is >= int.MinValue and <= int.MaxValue:
                 return $"${constant.Value}";
-            case Variable variable when GetAssignedRegister(variable) is { } register:
+            case ValueObject variable when GetAssignedRegister(variable) is { } register:
                 return register.ToSized(width).ToName();
-            case Variable variable when variable.Type.GetWidth() == width:
+            case ValueObject variable when variable.Type.GetWidth() == width:
                 return $"{context.GetStackOffset(variable)}({Register.rbp.ToName()})";
             default:
                 Load(operand, Register.rcx);
@@ -91,7 +91,7 @@ sealed class OperandEmitter(StringBuilder code, FunctionCodegenContext context)
 
     public static IrType GetIrType(Operand operand) => operand switch
     {
-        Variable variable => variable.Type,
+        ValueObject variable => variable.Type,
         Constant constant => constant.Type,
         _ => throw new NotSupportedException($"Unsupported Operand: {operand.GetType().Name}"),
     };
