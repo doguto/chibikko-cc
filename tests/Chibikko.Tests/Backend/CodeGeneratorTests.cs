@@ -58,4 +58,21 @@ public class CodeGeneratorTests
         Assert.Contains(expectedStore, lines);
         Assert.Contains(expectedLoad, lines);
     }
+
+    [Fact]
+    public void SignExtend_EmitsMovslq()
+    {
+        var index = new Variable(IrType.I32);
+        var extended = new Variable(IrType.I64);
+
+        var lines = Emit(
+            [],
+            [
+                new Quadruple { OperationType = OperationType.Assign, Destination = index, Source1 = new IntegerConstant(IrType.I32, -1) },
+                new Quadruple { OperationType = OperationType.SignExtend, Destination = extended, Source1 = index },
+            ],
+            extended);
+
+        Assert.Contains("movslq %r10d, %r10", lines);
+    }
 }

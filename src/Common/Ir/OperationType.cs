@@ -23,6 +23,8 @@ public enum OperationType
     Param,              // 関数呼び出しの際には Parameter を Param で Call の前に宣言する
     Call,
 
+    SignExtend,         // (SignExtend, destination:I64, source, _) 添字を I64 に符号拡張する
+
     GetStackObjectAddress, // (GetStackObjectAddress, destination:I64, stackObject, _) StackObject の先頭アドレス
     Load,               // (Load, destination, pointer, _) destination = *pointer (幅は destination の型)
     Store,              // (Store, _, pointer, value) *pointer = value (幅は value の型)

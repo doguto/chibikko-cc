@@ -102,6 +102,10 @@ public sealed class CodeGenerator
                     GenerateCall(quadruple);
                     break;
 
+                case OperationType.SignExtend:
+                    GenerateSignExtend(quadruple);
+                    break;
+
                 case OperationType.GetStackObjectAddress:
                     GenerateStackObjectAddress(quadruple);
                     break;
@@ -226,6 +230,17 @@ public sealed class CodeGenerator
 
         var target = operands.GetAssignedRegister(destination) ?? Register.rax;
         code.AppendNewIndentedLine($"movzbl {Register.al.ToName()}, {target.ToSized(4).ToName()}");
+        if (target == Register.rax) operands.Store(Register.rax, destination);
+    }
+
+    // 演算幅 (32bit) で読み込んでから movslq で 64bit に符号拡張する
+    // 4 byte 未満の値もレジスタ上・読み込み後は 32bit に符号拡張されている
+    void GenerateSignExtend(Quadruple quadruple)
+    {
+        var destination = (quadruple.Destination as Variable)!;
+        var target = operands.GetAssignedRegister(destination) ?? Register.rax;
+        operands.Load(quadruple.Source1!, target);
+        code.AppendNewIndentedLine($"movslq {target.ToSized(4).ToName()}, {target.ToName()}");
         if (target == Register.rax) operands.Store(Register.rax, destination);
     }
 
