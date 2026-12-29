@@ -90,9 +90,11 @@ public class IrGenerator
 
     void GenerateDeclaration(FunctionContext context, DeclarationStatement declaration)
     {
+        // 配列は Variable ではなく StackObject としてスタック上に確保する
         if (declaration.ResolvedType is ArrayType)
         {
-            throw new NotSupportedException($"array is not supported: {declaration.ResolvedType}");
+            context.DeclareStackObject(declaration);
+            return;
         }
 
         var variable = context.DeclareLocal(declaration);
@@ -201,6 +203,8 @@ public class IrGenerator
             UnaryExpression unary => GenerateUnary(context, unary),
             BinaryExpression binary => GenerateBinary(context, binary),
             AssignmentExpression assignment => GenerateAssignment(context, assignment),
+            ArraySubscriptExpression subscript => GenerateLoad(context, subscript),
+            ImplicitCastExpression { Kind: CastKind.ArrayToPointerDecay } cast => GenerateAddress(context, cast.Operand),
             ImplicitCastExpression cast => throw new NotSupportedException($"ImplicitCastExpression is not supported: {cast.Kind} ({cast.Operand.Type} -> {cast.Type})"),
             _ => throw new NotSupportedException($"Unsupported expression: {expression.GetType().Name}"),
         };
@@ -268,8 +272,86 @@ public class IrGenerator
         return result;
     }
 
+    // 左辺値のアドレスを I64 で返す
+    Operand GenerateAddress(FunctionContext context, Expression expression)
+    {
+        switch (expression)
+        {
+            case DeclarationReferenceExpression reference:
+                {
+                    var address = context.NewTemporary(IrType.I64);
+                    context.Emit(new Quadruple
+                    {
+                        OperationType = OperationType.GetStackObjectAddress,
+                        Destination = address,
+                        Source1 = context.StackObjectsTable[reference.Declaration!],
+                    });
+                    return address;
+                }
+            case ArraySubscriptExpression subscript:
+                {
+                    // &base[index] = base + index * sizeof(要素)
+                    var @base = GenerateExpression(context, subscript.Base);
+                    var index = GenerateSignExtendedIndex(context, GenerateExpression(context, subscript.Index));
+                    var offset = context.NewTemporary(IrType.I64);
+                    context.Emit(new Quadruple
+                    {
+                        OperationType = OperationType.Multiply,
+                        Destination = offset,
+                        Source1 = index,
+                        Source2 = new IntegerConstant(IrType.I64, subscript.Type.Size),
+                    });
+                    var address = context.NewTemporary(IrType.I64);
+                    context.Emit(new Quadruple
+                    {
+                        OperationType = OperationType.Add,
+                        Destination = address,
+                        Source1 = @base,
+                        Source2 = offset,
+                    });
+                    return address;
+                }
+            default:
+                throw new UnreachableException($"Expression has no address: {expression.GetType().Name}");
+        }
+    }
+
+    // ポインタ (I64) に足すため、添字を I64 にそろえる。定数はその場で I64 の定数にする
+    static Operand GenerateSignExtendedIndex(FunctionContext context, Operand index)
+    {
+        if (index is IntegerConstant constant) return new IntegerConstant(IrType.I64, constant.Value);
+        if (GetOperandType(index) == IrType.I64) return index;
+
+        var extended = context.NewTemporary(IrType.I64);
+        context.Emit(new Quadruple { OperationType = OperationType.SignExtend, Destination = extended, Source1 = index });
+        return extended;
+    }
+
+    static IrType GetOperandType(Operand operand) => operand switch
+    {
+        Variable variable => variable.Type,
+        Constant constant => constant.Type,
+        _ => throw new UnreachableException($"Operand has no type: {operand.GetType().Name}"),
+    };
+
+    Operand GenerateLoad(FunctionContext context, ArraySubscriptExpression subscript)
+    {
+        var address = GenerateAddress(context, subscript);
+        var result = context.NewTemporary(subscript.Type.ToIrType());
+        context.Emit(new Quadruple { OperationType = OperationType.Load, Destination = result, Source1 = address });
+        return result;
+    }
+
     Operand GenerateAssignment(FunctionContext context, AssignmentExpression assignment)
     {
+        if (assignment.Target is ArraySubscriptExpression subscript)
+        {
+            var address = GenerateAddress(context, subscript);
+            var stored = GenerateExpression(context, assignment.Value);
+            context.Emit(new Quadruple { OperationType = OperationType.Store, Source1 = address, Source2 = stored });
+            return stored;
+        }
+
         var target = context.LocalVariablesTable[((DeclarationReferenceExpression)assignment.Target).Declaration!];
         var value = GenerateExpression(context, assignment.Value);
         context.Emit(new Quadruple { OperationType = OperationType.Assign, Destination = target, Source1 = value });

@@ -16,6 +16,7 @@ sealed class FunctionContext
 
     public IrFunction Function { get; }
     public Dictionary<IVariableDeclaration, Variable> LocalVariablesTable { get; } = new(ReferenceEqualityComparer.Instance);
+    public Dictionary<IVariableDeclaration, StackObject> StackObjectsTable { get; } = new(ReferenceEqualityComparer.Instance);
     public BasicBlock CurrentBlock { get; private set; }
 
     public BasicBlock NewBlock(string hint)
@@ -52,6 +53,15 @@ sealed class FunctionContext
         var variable = new Variable(type);
         Function.Locals.Add(variable);
         return variable;
+    }
+
+    public StackObject DeclareStackObject(IVariableDeclaration declaration)
+    {
+        var type = declaration.ResolvedType;
+        var stackObject = new StackObject(type.Size, type.Alignment, declaration.Name.Text);
+        Function.StackObjects.Add(stackObject);
+        StackObjectsTable[declaration] = stackObject;
+        return stackObject;
     }
 
     public Variable DeclareLocal(IVariableDeclaration declaration)
