@@ -21,7 +21,7 @@ public sealed class RegisterAllocator(
         var graph = new InterferenceGraphBuilder().Build(function);
         new InterferenceGraphColorer().Color(graph, callerSavedRegisters.Count + calleeSavedRegisters.Count);
 
-        Dictionary<int, List<Variable>> colorClasses = [];
+        Dictionary<int, List<ValueObject>> colorClasses = [];
         foreach (var variable in graph.Variables)
         {
             if (!graph.TryGetColor(variable, out var color)) continue;
@@ -50,7 +50,7 @@ public sealed class RegisterAllocator(
             registers[color] = rest.Dequeue();
         }
 
-        Dictionary<Variable, Location> locations = new(ReferenceEqualityComparer.Instance);
+        Dictionary<ValueObject, Location> locations = new(ReferenceEqualityComparer.Instance);
         foreach (var variable in graph.Variables)
         {
             // callee-saved を割り当てられなかった色で Call をまたぐ変数は、Call で値が壊れるためスタックに置く
@@ -63,7 +63,7 @@ public sealed class RegisterAllocator(
         return new AllocationResult(
             locations,
             locations.Values.OfType<InRegister>().Select(l => l.Register).ToHashSet(),
-            new HashSet<Variable>(
+            new HashSet<ValueObject>(
                 locations.Where(l => l.Key.IsTemporary && l.Value is OnStack).Select(l => l.Key),
                 ReferenceEqualityComparer.Instance
             )

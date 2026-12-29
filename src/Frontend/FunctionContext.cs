@@ -15,8 +15,7 @@ sealed class FunctionContext
     }
 
     public IrFunction Function { get; }
-    public Dictionary<IVariableDeclaration, Variable> LocalVariablesTable { get; } = new(ReferenceEqualityComparer.Instance);
-    public Dictionary<IVariableDeclaration, StackObject> StackObjectsTable { get; } = new(ReferenceEqualityComparer.Instance);
+    public Dictionary<IVariableDeclaration, Variable> VariablesTable { get; } = new(ReferenceEqualityComparer.Instance);
     public BasicBlock CurrentBlock { get; private set; }
 
     public BasicBlock NewBlock(string hint)
@@ -48,27 +47,27 @@ sealed class FunctionContext
 
     public void EmitBranch(Operand condition, BasicBlock then, BasicBlock @else) => Terminate(new Branch(condition, then, @else));
 
-    public Variable NewTemporary(IrType type)
+    public ValueObject NewTemporary(IrType type)
     {
-        var variable = new Variable(type);
+        var variable = new ValueObject(type);
         Function.Locals.Add(variable);
         return variable;
     }
 
-    public StackObject DeclareStackObject(IVariableDeclaration declaration)
+    public ReferenceObject DeclareReferenceObject(IVariableDeclaration declaration)
     {
         var type = declaration.ResolvedType;
-        var stackObject = new StackObject(type.Size, type.Alignment, declaration.Name.Text);
-        Function.StackObjects.Add(stackObject);
-        StackObjectsTable[declaration] = stackObject;
-        return stackObject;
+        var referenceObject = new ReferenceObject(type.Size, type.Alignment, declaration.Name.Text);
+        Function.ReferenceObjects.Add(referenceObject);
+        VariablesTable[declaration] = referenceObject;
+        return referenceObject;
     }
 
-    public Variable DeclareLocal(IVariableDeclaration declaration)
+    public ValueObject DeclareLocal(IVariableDeclaration declaration)
     {
-        var variable = new Variable(declaration.ResolvedType.ToIrType(), declaration.Name.Text);
+        var variable = new ValueObject(declaration.ResolvedType.ToIrType(), declaration.Name.Text);
         Function.Locals.Add(variable);
-        LocalVariablesTable[declaration] = variable;
+        VariablesTable[declaration] = variable;
         return variable;
     }
 }

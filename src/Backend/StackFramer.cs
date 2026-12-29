@@ -8,22 +8,22 @@ public class StackFramer
     public StackFrame GenerateStackFrameInfo(IrFunction irFunction, AllocationResult allocation)
     {
         var registerCount = RegisterGroup.IntArgumentRegisters().Count;
-        List<StackPiece> parameters = irFunction.Parameters.Select(x => StackPiece.CreateFromVariable(x)).ToList();
+        List<StackPiece> parameters = irFunction.Parameters.Select(x => new StackPiece(x)).ToList();
         List<StackPiece> registerParameters = parameters.Take(registerCount).ToList();
         List<StackPiece> memoryArguments = parameters.Skip(registerCount).ToList();
-        List<StackPiece> localVariables = irFunction.Locals.Where(x => !x.IsTemporary).Select(x => StackPiece.CreateFromVariable(x)).ToList();
+        List<StackPiece> localVariables = irFunction.Locals.Where(x => !x.IsTemporary).Select(x => new StackPiece(x)).ToList();
         List<StackPiece> temporaryVariables = irFunction.Locals
             .Where(x => x.IsTemporary && allocation.SpilledTemps.Contains(x))
-            .Select(x => StackPiece.CreateFromVariable(x))
+            .Select(x => new StackPiece(x))
             .ToList();
-        List<StackPiece> stackObjects = irFunction.StackObjects.Select(StackPiece.CreateFromStackObject).ToList();
+        List<StackPiece> referenceObjects = irFunction.ReferenceObjects.Select(x => new StackPiece(x)).ToList();
 
         StackFrame stackFrame = new()
         {
             MemoryArguments = memoryArguments,
             RegisterParameters = registerParameters,
             LocalVariables = localVariables,
-            StackObjects = stackObjects,
+            ReferenceObjects = referenceObjects,
             TemporaryVariables = temporaryVariables,
             SavedRegisters = RegisterGroup.CalleeSavedAllocatableRegisters().Where(allocation.UsedRegisters.Contains).ToList()
         };

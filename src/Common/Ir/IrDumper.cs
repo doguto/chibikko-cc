@@ -50,14 +50,14 @@ public static class IrDumper
         }
 
         builder.AppendLine("  stack_objects:");
-        foreach (var stackObject in function.StackObjects)
+        foreach (var referenceObject in function.ReferenceObjects)
         {
-            builder.AppendLine($"    {names.GetName(stackObject),-6} size={stackObject.Size} alignment={stackObject.Alignment}");
+            builder.AppendLine($"    {names.GetName(referenceObject),-6} size={referenceObject.Size} alignment={referenceObject.Alignment}");
         }
 
         var liveness = LivenessAnalysis.Analyze(function);
         var variables = function.Parameters.Concat(function.Locals).ToList();
-        string LiveText(IReadOnlySet<Variable> live) =>
+        string LiveText(IReadOnlySet<ValueObject> live) =>
             string.Join(", ", variables.Where(live.Contains).Select(v => names.GetName(v)));
 
         builder.AppendLine("  body:");
@@ -104,19 +104,19 @@ public static class IrDumper
     {
         readonly Dictionary<Operand, string> names = new(ReferenceEqualityComparer.Instance);
         int variableCount;
-        int stackObjectCount;
+        int referenceObjectCount;
 
         public string GetName(Operand operand) => operand switch
         {
-            Variable variable => names.TryGetValue(variable, out var name) ? name : names[variable] = CreateVariableName(variable),
-            StackObject stackObject => names.TryGetValue(stackObject, out var name) ? name : names[stackObject] = $"#{stackObjectCount++}.{stackObject.Name}",
+            ValueObject variable => names.TryGetValue(variable, out var name) ? name : names[variable] = CreateVariableName(variable),
+            ReferenceObject referenceObject => names.TryGetValue(referenceObject, out var name) ? name : names[referenceObject] = $"#{referenceObjectCount++}.{referenceObject.Name}",
             IntegerConstant constant => $"{constant.Value}:{constant.Type}",
             FloatConstant constant => $"{constant.Value.ToString("R", CultureInfo.InvariantCulture)}:{constant.Type}",
             FunctionRef function => $"@{function.Function.Name}",
             _ => throw new NotSupportedException($"Unsupported operand: {operand.GetType().Name}"),
         };
 
-        string CreateVariableName(Variable variable)
+        string CreateVariableName(ValueObject variable)
         {
             var id = variableCount++;
             return variable.Name is null ? $"%{id}" : $"%{id}.{variable.Name}";

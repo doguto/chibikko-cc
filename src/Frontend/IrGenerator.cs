@@ -39,8 +39,8 @@ public class IrGenerator
 
         foreach (var parameter in functionDeclaration.Parameters)
         {
-            var variable = new Variable(parameter.ResolvedType.ToIrType(), parameter.Name.Text);
-            context.LocalVariablesTable[parameter] = variable;
+            var variable = new ValueObject(parameter.ResolvedType.ToIrType(), parameter.Name.Text);
+            context.VariablesTable[parameter] = variable;
             irFunction.Parameters.Add(variable);
         }
 
@@ -90,10 +90,10 @@ public class IrGenerator
 
     void GenerateDeclaration(FunctionContext context, DeclarationStatement declaration)
     {
-        // 配列は Variable ではなく StackObject としてスタック上に確保する
+        // 配列は ValueObject ではなく ReferenceObject としてスタック上に確保する
         if (declaration.ResolvedType is ArrayType)
         {
-            context.DeclareStackObject(declaration);
+            context.DeclareReferenceObject(declaration);
             return;
         }
 
@@ -198,7 +198,7 @@ public class IrGenerator
         return expression switch
         {
             LiteralExpression literal => GenerateLiteral(literal),
-            DeclarationReferenceExpression reference => context.LocalVariablesTable[reference.Declaration!],
+            DeclarationReferenceExpression reference => (ValueObject)context.VariablesTable[reference.Declaration!],
             CallExpression call => GenerateCall(context, call) ?? throw new InvalidOperationException($"void call used as value: {call.Callee.Text}"),
             UnaryExpression unary => GenerateUnary(context, unary),
             BinaryExpression binary => GenerateBinary(context, binary),
@@ -282,9 +282,9 @@ public class IrGenerator
                     var address = context.NewTemporary(IrType.I64);
                     context.Emit(new Quadruple
                     {
-                        OperationType = OperationType.GetStackObjectAddress,
+                        OperationType = OperationType.GetReferencedAddress,
                         Destination = address,
-                        Source1 = context.StackObjectsTable[reference.Declaration!],
+                        Source1 = (ReferenceObject)context.VariablesTable[reference.Declaration!],
                     });
                     return address;
                 }
@@ -329,7 +329,7 @@ public class IrGenerator
 
     static IrType GetOperandType(Operand operand) => operand switch
     {
-        Variable variable => variable.Type,
+        ValueObject variable => variable.Type,
         Constant constant => constant.Type,
         _ => throw new UnreachableException($"Operand has no type: {operand.GetType().Name}"),
     };
@@ -352,7 +352,7 @@ public class IrGenerator
             return stored;
         }
 
-        var target = context.LocalVariablesTable[((DeclarationReferenceExpression)assignment.Target).Declaration!];
+        var target = (ValueObject)context.VariablesTable[((DeclarationReferenceExpression)assignment.Target).Declaration!];
         var value = GenerateExpression(context, assignment.Value);
         context.Emit(new Quadruple { OperationType = OperationType.Assign, Destination = target, Source1 = value });
         return target;

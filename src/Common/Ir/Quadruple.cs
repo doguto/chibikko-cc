@@ -7,8 +7,8 @@ public class Quadruple
     public Operand? Source1 { get; init; }
     public Operand? Source2 { get; init; }
 
-    // 定数等は除き、 Variable 型のみを取り出す
-    public IEnumerable<Variable> UsedVariables => new[] { Source1, Source2 }.OfType<Variable>();
+    // 定数等は除き、 ValueObject 型のみを取り出す
+    public IEnumerable<ValueObject> UsedVariables => new[] { Source1, Source2 }.OfType<ValueObject>();
 
-    public Variable? DefinedVariable => Destination as Variable;
+    public ValueObject? DefinedVariable => Destination as ValueObject;
 }

@@ -16,7 +16,7 @@ public class RegisterAllocatorTests
     static Quadruple Find(IrFunction function, OperationType operationType) =>
         function.Blocks.SelectMany(b => b.Instructions).Single(q => q.OperationType == operationType);
 
-    static Variable Named(IrFunction function, string name) =>
+    static ValueObject Named(IrFunction function, string name) =>
         function.Parameters.Concat(function.Locals).Single(v => v.Name == name);
 
     [Fact]
@@ -25,7 +25,7 @@ public class RegisterAllocatorTests
         var function = Main("return 1 + 2;");
         var result = new RegisterAllocator().Allocate(function);
 
-        var t = (Variable)Find(function, OperationType.Add).Destination!;
+        var t = (ValueObject)Find(function, OperationType.Add).Destination!;
 
         Assert.Equal(new InRegister(Register.r10), result.GetLocation(t));
         Assert.Equal([Register.r10], result.UsedRegisters);
@@ -62,7 +62,7 @@ public class RegisterAllocatorTests
 
         var multiply = Find(function, OperationType.Multiply);
 
-        Assert.Equal(result.GetLocation((Variable)multiply.Source1!), result.GetLocation((Variable)multiply.Destination!));
+        Assert.Equal(result.GetLocation((ValueObject)multiply.Source1!), result.GetLocation((ValueObject)multiply.Destination!));
     }
 
     [Fact]
@@ -82,8 +82,8 @@ public class RegisterAllocatorTests
         var function = Main("return (1 + 2) * (1 - 2);");
         var result = new RegisterAllocator([], [Register.rbx]).Allocate(function);
 
-        var t1 = (Variable)Find(function, OperationType.Add).Destination!;
-        var t2 = (Variable)Find(function, OperationType.Subtract).Destination!;
+        var t1 = (ValueObject)Find(function, OperationType.Add).Destination!;
+        var t2 = (ValueObject)Find(function, OperationType.Subtract).Destination!;
         var locations = new[] { result.GetLocation(t1), result.GetLocation(t2) };
 
         Assert.Single(locations.OfType<InRegister>());
@@ -100,7 +100,7 @@ public class RegisterAllocatorTests
         var locations = function.Blocks
             .SelectMany(b => b.Instructions)
             .Where(q => q.OperationType == OperationType.Param)
-            .Select(q => result.GetLocation((Variable)q.Source1!))
+            .Select(q => result.GetLocation((ValueObject)q.Source1!))
             .ToList();
 
         Assert.All(locations, l => Assert.IsType<InRegister>(l));

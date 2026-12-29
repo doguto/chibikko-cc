@@ -7,16 +7,16 @@ public sealed class BasicBlockDag
 {
     readonly Dictionary<(OperationType, DagNode?, DagNode?), InteriorNode> interiors = new();
     readonly Dictionary<(IrType, object), ConstantLeaf> constants = new();
-    readonly Dictionary<StackObject, StackObjectLeaf> stackObjects = new(ReferenceEqualityComparer.Instance);
-    readonly Dictionary<Variable, DagNode> current = new(ReferenceEqualityComparer.Instance);
-    readonly Dictionary<DagNode, List<Variable>> labels = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<ReferenceObject, ReferenceObjectLeaf> referenceObjects = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<ValueObject, DagNode> current = new(ReferenceEqualityComparer.Instance);
+    readonly Dictionary<DagNode, List<ValueObject>> labels = new(ReferenceEqualityComparer.Instance);
     int nextId;
 
     public DagNode GetOrCreateNode(Operand operand)
     {
         switch (operand)
         {
-            case Variable variable:
+            case ValueObject variable:
                 if (current.TryGetValue(variable, out var node)) return node;
                 node = new VariableLeaf(nextId++, variable);
                 Define(variable, node);
@@ -36,14 +36,14 @@ public sealed class BasicBlockDag
                 }
                 return leaf;
 
-            // StackObject のアドレスは関数内で変わらないので、GetStackObjectAddress は共通化できる
-            case StackObject stackObject:
-                if (!stackObjects.TryGetValue(stackObject, out var stackObjectLeaf))
+            // ReferenceObject のアドレスは関数内で変わらないので、GetReferencedAddress は共通化できる
+            case ReferenceObject referenceObject:
+                if (!referenceObjects.TryGetValue(referenceObject, out var referenceObjectLeaf))
                 {
-                    stackObjectLeaf = new StackObjectLeaf(nextId++, stackObject);
-                    stackObjects[stackObject] = stackObjectLeaf;
+                    referenceObjectLeaf = new ReferenceObjectLeaf(nextId++, referenceObject);
+                    referenceObjects[referenceObject] = referenceObjectLeaf;
                 }
-                return stackObjectLeaf;
+                return referenceObjectLeaf;
 
             default:
                 throw new UnreachableException($"Operand has no dag node: {operand.GetType().Name}");
@@ -78,7 +78,7 @@ public sealed class BasicBlockDag
 
     public OpaqueNode Opaque(Quadruple quadruple) => new(nextId++, quadruple);
 
-    public void Define(Variable variable, DagNode node)
+    public void Define(ValueObject variable, DagNode node)
     {
         if (current.TryGetValue(variable, out var previous)) labels[previous].Remove(variable);
 
@@ -87,7 +87,7 @@ public sealed class BasicBlockDag
         labels[node].Add(variable);
     }
 
-    public Variable? Holder(DagNode node)
+    public ValueObject? Holder(DagNode node)
     {
         var nodeLabels = labels.GetValueOrDefault(node, []);
         return nodeLabels.FirstOrDefault(v => v.IsTemporary) ?? nodeLabels.FirstOrDefault();
